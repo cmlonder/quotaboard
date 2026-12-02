@@ -339,7 +339,8 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .mk.flip { transform: translate(-100%, -50%); }
 .lane-val { display: grid; justify-items: end; gap: 2px; text-align: right; line-height: 1.2; }
 .lane-val b { font-size: 20px; font-weight: 520; color: var(--ink); }
-.lane-val span { font-size: 12px; color: var(--ink-3); }
+.lane-val span { max-width: 150px; font-size: 12px; color: var(--ink-3); white-space: normal; overflow-wrap: anywhere; }
+.lane.service-lane .lane-val b { font-size: 14px; }
 .lane-val .bad { color: var(--pen-red); font-weight: 560; } .lane-val .warn { color: var(--amber); font-weight: 560; } .lane-val .off { color: var(--ink-3); }
 .st-off .lane-val b { color: var(--ink-3); }
 .lane-detail { grid-column: 1 / -1; padding: 6px 0 12px; }
@@ -1414,8 +1415,8 @@ const I18N = {
 };
 Object.assign(I18N.en, {
   nav_label: "Sections", tl_empty: "used up", h_empty1: "One quota is used up.", h_emptyn: "{n} quotas are used up.", h_more: "{n} more will run out.", rw_title: "When each quota runs out, and refills", rw_note: "Every window on one time axis: the last hours, then this pace ahead.", rw_48: "48 h", rw_168: "7 days",
-  tag_5h: "5 h", tag_daily: "day", tag_weekly: "week", tag_monthly: "month", st_idle: "no window open", st_empty: "used up · back {t}", st_drain: "runs out {t}", st_reset: "resets in {d}",
-  d_left: "Left", d_rate: "Pace", d_rate_v: "{p} an hour", d_rate_none: "not falling lately", d_proj: "At this pace", d_proj_never: "lasts until the reset", d_reset: "Reset", d_gap: "Empty for", d_agents: "Used by", d_src: "Source",
+  tag_5h: "5 h", tag_daily: "day", tag_weekly: "week", tag_monthly: "month", tag_service: "service quota", st_idle: "no window open", st_empty: "used up · back {t}", st_drain: "runs out {t}", st_reset: "resets in {d}",
+  d_left: "Left", d_rate: "Pace", d_rate_v: "{p} an hour", d_rate_none: "not falling lately", d_proj: "At this pace", d_proj_never: "lasts until the reset", d_reset: "Reset", d_gap: "Empty for", d_agents: "Used by", d_src: "Source", service_warming: "Collecting readings for a trend", service_balance_basis: "Balance trend since last increase", service_runway_source: "Each local service refresh is saved on this Mac. Forecasts appear after enough readings.", service_per_hour: "/h", service_renewal_only: "Renewal date only · usage is not reported", service_renewal_help: "This connection provides a renewal date, but no quota or consumption reading.",
   d_claude_src: "{u} spent of an estimated {c} cap · {s}", d_typed: "typed in from the Claude app, {a}", d_typed_s: "weekly · from the app",
   h_one: "One quota runs out before it resets.", h_many: "{n} quotas run out before they reset.", h_low: "Everything lasts; {n} running low.", h_ok: "Every quota lasts until its reset.",
   h_sub_drain: "{x} runs out at {at} and is back at {r} — {gap} empty.", h_sub_empty: "{x} is used up until {r}.", h_sub_low: "Lowest: {x} at {p}.", h_sub_ok: "Nothing is on course to run out.",
@@ -1444,8 +1445,8 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.tr, {
   nav_label: "Bölümler", tl_empty: "bitti", h_empty1: "Bir kota bitti.", h_emptyn: "{n} kota bitti.", h_more: "{n} tanesi daha bitecek.", rw_title: "Ne zaman biter, ne zaman dolar", rw_note: "Bütün pencereler tek zaman ekseninde: son saatler, sonra bu hızla gidiş.", rw_48: "48 saat", rw_168: "7 gün",
-  tag_5h: "5 saat", tag_daily: "günlük", tag_weekly: "haftalık", tag_monthly: "aylık", st_idle: "açık pencere yok", st_empty: "bitti · {t|loc} açılır", st_drain: "{t|loc} biter", st_reset: "{d} sonra yenilenir",
-  d_left: "Kalan", d_rate: "Hız", d_rate_v: "saatte {p}", d_rate_none: "son saatlerde düşmedi", d_proj: "Bu hızla biter", d_proj_never: "yenilenmeye kadar yeter", d_reset: "Yenilenme", d_gap: "Boşta kalır", d_agents: "Kullananlar", d_src: "Kaynak",
+  tag_5h: "5 saat", tag_daily: "günlük", tag_weekly: "haftalık", tag_monthly: "aylık", tag_service: "servis kotası", st_idle: "açık pencere yok", st_empty: "bitti · {t|loc} açılır", st_drain: "{t|loc} biter", st_reset: "{d} sonra yenilenir",
+  d_left: "Kalan", d_rate: "Hız", d_rate_v: "saatte {p}", d_rate_none: "son saatlerde düşmedi", d_proj: "Bu hızla biter", d_proj_never: "yenilenmeye kadar yeter", d_reset: "Yenilenme", d_gap: "Boşta kalır", d_agents: "Kullananlar", d_src: "Kaynak", service_warming: "Trend için ölçüm birikiyor", service_balance_basis: "Bakiye gidişatı son artıştan beri", service_runway_source: "Her yerel servis okuması bu Mac’te saklanır. Yeterli ölçümden sonra tahmin gösterilir.", service_per_hour: "/sa", service_renewal_only: "Yenilenme tarihi · kullanım ölçümü yok", service_renewal_help: "Bu bağlantı yenilenme tarihini veriyor; kota veya tüketim ölçümü vermiyor.",
   d_claude_src: "tahmini {c} tavanın {u} kadarı harcandı · {s}", d_typed: "Claude uygulamasından girildi, {a}", d_typed_s: "haftalık · uygulamadan",
   h_one: "Bir kota yenilenmeden önce bitecek.", h_many: "{n} kota yenilenmeden önce bitecek.", h_low: "Hepsi yetiyor; {n} tanesi azalıyor.", h_ok: "Bütün kotalar yenilenmeye kadar yetiyor.",
   h_sub_drain: "{x} {at|loc} biter, {r|loc} açılır; arada {gap} boşta.", h_sub_empty: "{x} bitti; {r|loc} açılır.", h_sub_low: "En az kalan: {x}, {p}.", h_sub_ok: "Bitme yolunda olan kota yok.",
@@ -2014,6 +2015,19 @@ const nextUtcMidnight = () => { const d = new Date(); return new Date(Date.UTC(d
 function lanesModel(v) {
   const H = v.history || {}, now = Date.now(), q = v.quotas || {}, w = v.window, L = [];
   const ser = k => (H[k] || []).map(([ts, x]) => [+new Date(ts), x]);
+  const serviceSeries = (k, balance = false) => {
+    let p = ser(k);
+    if (balance) {
+      let start = 0;
+      for (let i = 1; i < p.length; i++) if (p[i][1] > p[i - 1][1] + Math.max(.01, p[i - 1][1] * .05)) start = i;
+      p = p.slice(start);
+      const base = p.find(x => x[1] > 0)?.[1] || 0;
+      return {pts: base ? p.map(([tm, n]) => [tm, Math.max(0, Math.min(100, n / base * 100))]) : [], base};
+    }
+    let start = 0;
+    for (let i = 1; i < p.length; i++) if (p[i][1] > p[i - 1][1] + 2) start = i;
+    return {pts: p.slice(start), base: null};
+  };
   const add = o => {
     const reset = o.reset ? new Date(o.reset) : null;
     let empty = o.empty ? new Date(o.empty) : o.rate > 0 && o.left != null ? new Date(now + o.left / o.rate * 3600e3) : null;
@@ -2047,6 +2061,33 @@ function lanesModel(v) {
     const fr = q.openrouter.rows.find(r => r.kind === "free_requests");
     if (fr) add({key: "openrouter", p: "openrouter", name: "OpenRouter", sub: t("or_left", {r: fr.remaining, l: fr.limit}), win: "daily", left: fr.left, reset: fr.reset || nextUtcMidnight().toISOString(), pts: ser("openrouter|free_requests"), rate: burnRate(ser("openrouter|free_requests"), 6)});
   }
+  for (const s of v.services || []) {
+    const active = s.status === "connected" || s.status === "manual" && s.configured;
+    if (!active) continue;
+    const ident = s.provider_account_id || s.id, reset = s.reset_at || s.renewal || null;
+    const unit = s.unit || (s.currency ? s.currency : "credits"), label = s.plan || s.name;
+    const cap = Number(s.limit), remaining = Number(s.remaining ?? (Number.isFinite(cap) && s.used != null ? cap - Number(s.used) : NaN));
+    if (Number.isFinite(cap) && cap > 0 && Number.isFinite(remaining)) {
+      const key = `service|${ident}|remaining_pct`, points = serviceSeries(key).pts;
+      const rate = burnRate(points, 24 * 14), left = Math.max(0, Math.min(100, remaining / cap * 100));
+      add({key, p: "other", name: s.name || "Service", sub: label, win: "service", left, reset, pts: points, rate, serviceLane: true,
+        leftDisplay: `${serviceFmt(Math.max(0, remaining))} ${unit}`,
+        rateDisplay: rate > 0 ? `${serviceFmt(rate / 100 * cap)} ${unit}${t("service_per_hour")}` : null,
+        warming: points.length < 3 || rate <= 0});
+    } else if ((s.balance ?? s.remaining) != null && Number.isFinite(Number(s.balance ?? s.remaining)) && Number(s.balance ?? s.remaining) >= 0) {
+      const key = `service|${ident}|balance`, series = serviceSeries(key, true), points = series.pts;
+      const balance = Number(s.balance ?? s.remaining), rate = burnRate(points, 24 * 14), base = series.base || balance || 0;
+      const left = base ? Math.max(0, Math.min(100, balance / base * 100)) : 0;
+      add({key, p: "other", name: s.name || "Service", sub: `${label} · ${t("service_balance_basis")}`, win: "service", left, reset,
+        pts: points, rate, balanceBase: base, serviceLane: true,
+        leftDisplay: `${serviceFmt(balance)} ${unit}`,
+        rateDisplay: rate > 0 ? `${serviceFmt(rate / 100 * base)} ${unit}${t("service_per_hour")}` : null,
+        warming: points.length < 3 || rate <= 0});
+    } else if (reset) {
+      add({key: `service|${ident}|renewal`, p: "other", name: s.name || "Service", sub: label, win: "service", left: null, reset,
+        serviceLane: true, eventOnly: true});
+    }
+  }
   const ORD = {empty: 0, drain: 1, low: 2, ok: 3, off: 4};
   return L.sort((a, b) => ORD[a.st] - ORD[b.st] || (a.st === "drain" ? a.empty - b.empty : a.st === "empty" ? (a.reset || 0) - (b.reset || 0) : (a.left ?? 999) - (b.left ?? 999)));
 }
@@ -2070,17 +2111,20 @@ function laneSvg(l, t0, t1) {
   return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${area}"/><path class="hist" d="${line}"/>${ahead}</svg>`;
 }
 function laneState(l) {
+  if (l.eventOnly) return [t("service_renewal_only"), ""];
   if (l.idle) return [t("st_idle"), ""];
   if (l.left == null) return [t("status_off"), "off"];
   if (l.st === "empty") return [l.reset ? t("st_empty", {t: when(l.reset)}) : t("status_empty"), "bad"];
   if (l.st === "drain") return [t("st_drain", {t: when(l.empty)}), "bad"];
+  if (l.warming) return [t("service_warming"), ""];
   const r = l.reset ? t("st_reset", {d: dur(l.reset - Date.now())}) : t("or_daily");
   return [l.st === "low" ? `${t("status_low")} · ${r}` : r, l.st === "low" ? "warn" : ""];
 }
 function laneDetail(l, v) {
-  const w = v.window, rows = [[t("d_left"), l.left == null ? "–" : `${pc(l.left)}${l.est ? " · " + t("est") : ""}`],
-    [t("d_rate"), l.rate > 0 ? t("d_rate_v", {p: (LANG === "tr" ? "%" : "") + l.rate.toFixed(l.rate < 1 ? 2 : 1) + (LANG === "tr" ? "" : "%")}) : t("d_rate_none")],
-    [t("d_proj"), l.empty ? `${dayHm(l.empty)} · ${t("in_x", {d: dur(l.empty - Date.now())})}` : t("d_proj_never")],
+  if (l.eventOnly) return `<dl class="facts"><div><dt>${esc(t("d_src"))}</dt><dd>${esc(t("service_renewal_help"))}</dd></div><div><dt>${esc(t("d_reset"))}</dt><dd>${esc(dayHm(l.reset))} · ${esc(t("in_x", {d: dur(l.reset - Date.now())}))}</dd></div></dl>`;
+  const w = v.window, rows = [[t("d_left"), l.left == null ? "–" : `${l.leftDisplay ? `${l.leftDisplay} · ${pc(l.left)}` : pc(l.left)}${!l.leftDisplay && l.est ? " · " + t("est") : ""}`],
+    [t("d_rate"), l.rate > 0 ? (l.rateDisplay || t("d_rate_v", {p: (LANG === "tr" ? "%" : "") + l.rate.toFixed(l.rate < 1 ? 2 : 1) + (LANG === "tr" ? "" : "%")})) : t(l.warming ? "service_warming" : "d_rate_none")],
+    [t("d_proj"), l.empty ? `${dayHm(l.empty)} · ${t("in_x", {d: dur(l.empty - Date.now())})}` : t(l.warming ? "service_warming" : "d_proj_never")],
     [t("d_reset"), l.reset ? `${dayHm(l.reset)} · ${t("in_x", {d: dur(l.reset - Date.now())})}` : t("or_daily")]];
   if (l.empty && l.reset) rows.push([t("d_gap"), dur(l.reset - l.empty)]);
   if (l.agents?.length) rows.push([t("d_agents"), l.agents.join(", ")]);
@@ -2103,19 +2147,20 @@ function renderRunway(v, L) {
   $("rw_lanes").innerHTML = L.map((l, i) => {
     const [stTxt, stCls] = laneState(l), open = RW.open.has(l.key);
     const marks = (l.empty && +l.empty > now + 60e3 ? mk(+l.empty, "m-empty", `${icon("empty")}${esc(hm(l.empty))}`) : "") + (l.reset ? mk(+l.reset, "m-reset", `${icon("refresh")}${esc(+l.reset - now > 86400e3 ? l.reset.toLocaleDateString(loc(), {day: "numeric", month: "short"}) : hm(l.reset))}`) : "");
-    return `<li class="lane st-${l.st} p-${l.p} ${open ? "open" : ""}" style="--i:${i}">
+    return `<li class="lane st-${l.st} p-${l.p} ${l.serviceLane ? "service-lane" : ""} ${open ? "open" : ""}" style="--i:${i}">
       <button type="button" class="lane-info" aria-expanded="${open}" aria-controls="ld-${i}" data-k="${esc(l.key)}">
         ${ptile(l.p)}<span class="ln"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></span><span class="tag">${esc(t("tag_" + l.win))}</span>
       </button>
       <div class="track" style="--now:${pct(now)}">${laneSvg(l, t0, t1)}${marks}</div>
-      <div class="lane-val"><b class="num">${l.left == null ? "–" : esc(pc(l.left))}</b><span class="${stCls}">${esc(stTxt)}</span></div>
+      <div class="lane-val"><b class="num">${l.left == null ? "–" : esc(l.leftDisplay || pc(l.left))}</b><span class="${stCls}">${esc(stTxt)}</span></div>
       <div class="lane-detail" id="ld-${i}" ${open ? "" : "hidden"}>${open ? laneDetail(l, v) : ""}</div>
-      <span class="sr">${esc(`${laneTitle(l)}: ${l.left == null ? t("status_off") : pc(l.left) + " " + t("left")}, ${stTxt}`)}</span></li>`;
+      <span class="sr">${esc(`${laneTitle(l)}: ${l.left == null ? t("status_off") : (l.leftDisplay || pc(l.left)) + " " + t("left")}, ${stTxt}`)}</span></li>`;
   }).join("");
   if (!RW.drawn) { RW.drawn = true; $("rw_lanes").classList.add("intro"); setTimeout(() => $("rw_lanes").classList.remove("intro"), 1600); }
   $("rw_lanes").querySelectorAll(".lane-info").forEach(b => b.onclick = () => { const k = b.dataset.k; RW.open.has(k) ? RW.open.delete(k) : RW.open.add(k); renderRunway(v, L); $("rw_lanes").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); });
   $("rw_legend").innerHTML = `<span><i class="lg-hist"></i>${esc(t("lg_hist"))}</span><span><i class="lg-proj"></i>${esc(t("lg_pace"))}</span><span><i class="lg-dry"></i>${esc(t("lg_dry"))}</span><span>${icon("refresh", "sm")}${esc(t("lg_reset"))}</span>`
-    + (v.window?.cap ? `<span class="lg-note">${esc(t("est"))}: Claude ${esc(t("cap"))} ${esc(usd0(v.window.cap))} · ${esc(capSource(v.window.cap_source))}</span>` : "");
+    + (v.window?.cap ? `<span class="lg-note">${esc(t("est"))}: Claude ${esc(t("cap"))} ${esc(usd0(v.window.cap))} · ${esc(capSource(v.window.cap_source))}</span>` : "")
+    + ((v.services || []).some(s => s.status === "connected" || s.status === "manual" && s.configured) ? `<span class="lg-note">${esc(t("service_runway_source"))}</span>` : "");
 }
 $("rw_span").querySelectorAll("button").forEach(b => b.onclick = () => { F.rw = +b.dataset.sp; save(); safe(renderFirst); });
 function renderHero(v, L) {

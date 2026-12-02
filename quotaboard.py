@@ -609,6 +609,29 @@ def custom_manual_services(config):
     return out
 
 
+def record_service_history(rows):
+    """Keep local numeric service readings so the runway can show observed pace."""
+    readings = []
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        if row.get("status") != "connected" and not (row.get("status") == "manual" and row.get("configured")):
+            continue
+        ident = str(row.get("provider_account_id") or row["id"])
+        remaining, limit = row.get("remaining"), row.get("limit")
+        if isinstance(limit, (int, float)) and limit > 0:
+            if not isinstance(remaining, (int, float)) and isinstance(row.get("used"), (int, float)):
+                remaining = max(0, limit - row["used"])
+            if isinstance(remaining, (int, float)):
+                readings.append((f"service|{ident}|remaining_pct", max(0, min(100, remaining / limit * 100))))
+        balance = row.get("balance")
+        if balance is None and not (isinstance(limit, (int, float)) and limit > 0) and isinstance(remaining, (int, float)):
+            balance = remaining
+        if isinstance(balance, (int, float)) and balance >= 0:
+            readings.append((f"service|{ident}|balance", balance))
+    HIST.record(readings)
+
+
 def json_path_value(data, path):
     """Read a dot path (data.balance) or JSON Pointer (/data/balance), without evaluation."""
     if not path:
@@ -690,7 +713,9 @@ def custom_api_services(config):
 
 
 def src_api_connectors():
-    return custom_api_services(service_config())
+    rows = custom_api_services(service_config())
+    record_service_history(rows)
+    return rows
 
 
 AGENT_MCP = {p["id"]: (p["name"], p["mcp_url"]) for p in PROVIDER_CATALOG if p.get("mcp_url")}
@@ -931,6 +956,7 @@ def src_services():
     out.extend(manual_service(p["id"], p["name"], p.get("unit", "credits"), cfg)
                for p in PROVIDER_CATALOG if p.get("manual_tracking"))
     out.extend(custom_manual_services(cfg))
+    record_service_history(out)
     return out
 
 
@@ -1825,7 +1851,7 @@ def view():
            "multica": bool(CFG.get("multica")), "model_action": model_mode(), "sources": sources,
            "hourly": {h: {k: round(u, 3) for k, u in d.items()} for h, d in sorted(hourly.items())},
            "token_types": {span: {"tokens": d["tokens"], "usd": [round(u, 2) for u in d["usd"]]} for span, d in types.items()},
-           "history": HIST.since(72),
+           "history": HIST.since(24 * 14),
            "options": {"catalog": catalog_for(agents, runs, D.get("catalog") or {})}}
     out["fallback"] = fallback_view(D.get("fallback"), agents, runtimes, live, t_now)
     out["reminders"] = D.get("reminders")
