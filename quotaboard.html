@@ -540,15 +540,29 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .sources li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 13px; }
 .sources li span.e { grid-column: 1 / -1; font-size: 12px; color: var(--pen-red); }
 .service-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+#service_cards .service-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .service-group + .service-group { margin-top: 22px; }
 .service-group h3 { margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
-.service-card { min-width: 0; border: 1px solid var(--rule); border-radius: 9px; padding: 12px 14px; background: var(--sheet); }
+.service-card { --service-accent: var(--pen-blue); min-width: 0; border: 1px solid var(--rule); border-radius: 13px; padding: 14px 15px; background: linear-gradient(145deg, color-mix(in srgb, var(--service-accent) 5%, var(--sheet)), var(--sheet) 68%); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 4%, transparent); }
+.service-card.kind-credits { --service-accent: var(--green); }
+.service-card.kind-usage { --service-accent: var(--pen-blue); }
+.service-card.kind-subscription { --service-accent: var(--amber); }
 .service-card .svc-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-.service-card .svc-val { font-size:20px; font-weight:600; margin-top:8px; }
-.service-card .svc-sub, .service-card .svc-note { color:var(--ink-3); font-size:12px; margin-top:4px; overflow-wrap:anywhere; }
+.service-card .svc-ident { display:flex; align-items:center; gap:10px; min-width:0; }
+.service-card .svc-ident > div { min-width:0; }
+.service-card .service-mark { width:34px; height:34px; display:grid; place-items:center; flex:0 0 34px; border-radius:10px; color:var(--service-accent); background:color-mix(in srgb, var(--service-accent) 12%, var(--sheet)); }
+.service-card .service-mark .ic { width:18px; height:18px; }
+.service-card .svc-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; font-weight:620; color:var(--ink); }
+.service-card .svc-sub { color:var(--ink-3); font-size:11.5px; margin-top:3px; }
+.service-card .svc-val { font-size:22px; font-weight:620; letter-spacing:-.025em; margin-top:14px; color:var(--ink); }
+.service-card .svc-note { color:var(--ink-3); font-size:11.5px; margin-top:5px; overflow-wrap:anywhere; }
 .service-card .svc-note.error { color:var(--pen-red); }
-.service-card .svc-meter { height:5px; margin-top:9px; background:var(--rule); border-radius:5px; overflow:hidden; }
-.service-card .svc-meter i { display:block; height:100%; background:var(--pen-blue); }
+.service-card .svc-meter { height:7px; margin-top:10px; background:color-mix(in srgb, var(--service-accent) 12%, var(--rule)); border-radius:7px; overflow:hidden; }
+.service-card .svc-meter i { display:block; height:100%; background:var(--service-accent); border-radius:inherit; }
+.service-card .svc-meter-label { display:flex; justify-content:space-between; gap:8px; margin-top:5px; color:var(--ink-3); font-size:11px; }
+.service-card .svc-cycle { display:flex; align-items:center; gap:6px; margin-top:11px; padding-top:9px; border-top:1px solid var(--rule); color:var(--ink-2); font-size:11.5px; }
+.service-card .svc-cycle .ic { width:14px; height:14px; color:var(--service-accent); flex:none; }
+.service-section-note { margin: -4px 0 2px; color:var(--ink-3); font-size:12px; line-height:1.5; }
 .svc-edit { border-top:1px solid var(--rule); margin-top:10px; padding-top:10px; }
 .svc-edit .fields { margin:8px 0 0; }
 .svc-edit input[type=password], .svc-edit input[type=text], .svc-edit input[type=number], .svc-edit input[type=date] { width: min(100%, 220px); }
@@ -1004,6 +1018,7 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
 
         <section class="card pane" id="service_balances" aria-labelledby="service_title">
           <div class="section-head"><h2 id="service_title" data-i="service_title"></h2><span class="spacer"></span><span class="aside" id="service_sync"></span></div>
+          <p class="service-section-note" data-i="service_visual_note"></p>
           <div id="service_cards" class="service-cards"><span class="skel" style="width:70%;height:26px"></span></div>
         </section>
 
@@ -1508,7 +1523,11 @@ Object.assign(I18N.en, {
   settings_add_api_account: "Add another API account",
   settings_add_custom_api: "Add custom API source",
   settings_add_local_cli: "Register another local CLI",
-  settings_add_custom_mcp: "Add custom MCP server"
+  settings_add_custom_mcp: "Add custom MCP server",
+  service_visual_note: "Remaining balance and usage at a glance. Reset and renewal dates also appear on the calendar.",
+  service_remaining_pct: "{p}% used",
+  service_cycle_reset: "Quota resets",
+  service_cycle_renewal: "Subscription renews"
 });
 Object.assign(I18N.tr, {
   settings_desc_general: "Bu yerel panonun dilini ve görünümünü ayarla.",
@@ -1536,7 +1555,11 @@ Object.assign(I18N.tr, {
   settings_add_api_account: "Başka API hesabı ekle",
   settings_add_custom_api: "Özel API kaynağı ekle",
   settings_add_local_cli: "Başka yerel CLI kaydet",
-  settings_add_custom_mcp: "Özel MCP sunucusu ekle"
+  settings_add_custom_mcp: "Özel MCP sunucusu ekle",
+  service_visual_note: "Kalan bakiye ve kullanımı tek bakışta gör. Yenilenme tarihleri takvimde de işaretlenir.",
+  service_remaining_pct: "%{p} kullanıldı",
+  service_cycle_reset: "Kota yenilenir",
+  service_cycle_renewal: "Abonelik yenilenir"
 });
 Object.assign(I18N.en, {service_local_cli_title: "Local CLI connections", service_local_cli_help: "Register a local executable and optionally launch its own sign-in flow. QuotaBoard never runs commands when saving. A CLI without a provider adapter is tracked here but does not provide usage data.", service_local_cli_name: "Display name", service_local_cli_command: "Executable or path", service_local_cli_version_args: "Version arguments", service_local_cli_login_args: "Sign-in arguments", service_local_cli_add: "Register CLI", service_local_cli_saved: "Local CLI settings saved.", service_local_cli_added: "Local CLI registered.", service_local_cli_removed: "Local CLI registration removed.", service_local_cli_pending: "Sign-in running", service_local_cli_start: "Start sign-in", service_local_cli_no_auth: "No sign-in command configured", service_local_cli_unavailable: "Executable not found", service_local_cli_paused: "Paused", service_local_cli_unverified: "Sign-in state is not reported by this CLI.", service_local_cli_pause: "Pause", service_local_cli_enable: "Enable", service_local_cli_remove: "Remove", service_local_cli_edit: "Edit CLI settings"});
 Object.assign(I18N.tr, {service_local_cli_title: "Yerel CLI bağlantıları", service_local_cli_help: "Yerel bir çalıştırılabilir dosya kaydet, istersen kendi giriş akışını başlat. Kaydetmek komut çalıştırmaz. Sağlayıcı adaptörü olmayan CLI burada izlenir ancak kullanım verisi sağlamaz.", service_local_cli_name: "Görünen ad", service_local_cli_command: "Çalıştırılabilir dosya veya yolu", service_local_cli_version_args: "Sürüm seçenekleri", service_local_cli_login_args: "Giriş seçenekleri", service_local_cli_add: "CLI kaydet", service_local_cli_saved: "Yerel CLI ayarları kaydedildi.", service_local_cli_added: "Yerel CLI kaydedildi.", service_local_cli_removed: "Yerel CLI kaydı kaldırıldı.", service_local_cli_pending: "Giriş çalışıyor", service_local_cli_start: "Girişi başlat", service_local_cli_no_auth: "Giriş komutu tanımlı değil", service_local_cli_unavailable: "Çalıştırılabilir dosya bulunamadı", service_local_cli_paused: "Duraklatıldı", service_local_cli_unverified: "Bu CLI giriş durumunu bildirmiyor.", service_local_cli_pause: "Duraklat", service_local_cli_enable: "Etkinleştir", service_local_cli_remove: "Kaldır", service_local_cli_edit: "CLI ayarlarını düzenle"});
@@ -2142,7 +2165,6 @@ function serviceCard(s) {
   const provider = s.provider || s.id;
   const [label, value] = servicePrimary(s), bits = [];
   if (s.method) bits.push(`${t("service_via")}: ${t(s.method === "cli" ? "service_cli" : "service_api")}`);
-  if (provider === "elevenlabs" && s.used != null && s.limit != null) bits.push(`${serviceFmt(s.used)} / ${serviceFmt(s.limit)} ${t("service_chars_used")}`);
   if (provider === "higgsfield" && s.count != null) bits.push(`${serviceFmt(s.count)} ${t("service_generations")}`);
   if (provider === "tinyfish" && s.activity) {
     if (s.activity.searches != null) bits.push(`${serviceFmt(s.activity.searches)} ${t("service_searches_30d")}`);
@@ -2156,11 +2178,16 @@ function serviceCard(s) {
   if (provider === "astro" && s.cost != null) bits.push(`${t("service_cost")}: ${serviceFmt(s.cost)} ${s.currency || "USD"}`);
   if (s.at) bits.push(t("service_updated", {t: serviceDate(s.at)}));
   const p = s.limit > 0 && s.used != null ? Math.max(0, Math.min(100, s.used / s.limit * 100)) : null;
+  const iconName = ({tinyfish:"timeline", elevenlabs:"spend", higgsfield:"spend", astro:"clock", suno:"overview", capcut:"fallbacks"})[provider] || "plug";
+  const cycleAt = s.reset_at || s.renewal;
+  const cycleLabel = s.reset_at ? t("service_cycle_reset") : t("service_cycle_renewal");
   const status = s.status === "manual" ? (s.configured ? t("service_configured") : t("service_manual")) : serviceStatusText(s.status);
-  return `<article class="service-card"><div class="svc-head"><b>${esc(s.name)}</b><span class="badge ${s.status === "connected" ? "ok" : s.status === "error" ? "empty" : "off"}">${esc(status)}</span></div>
-    <div class="svc-sub">${esc(label)}</div>${value ? `<div class="svc-val num">${esc(value)}</div>` : ""}${p != null ? `<div class="svc-meter"><i style="width:${p}%"></i></div>` : ""}
-    ${bits.map(x => `<div class="svc-note">${esc(x)}</div>`).join("")}${s.error ? `<div class="svc-note error">${esc(s.error)}</div>` : ""}
-    ${s.status === "needs_auth" ? `<div class="svc-note">${esc(t("service_needs_auth"))}</div>` : ""}</article>`;
+  const pct = p == null ? "" : (p < 1 ? p.toFixed(2) : Math.round(p));
+  const meter = p == null ? "" : `<div class="svc-meter" role="progressbar" aria-label="${esc(t("service_remaining_pct", {p:pct}))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.toFixed(2)}"><i style="width:${p}%"></i></div><div class="svc-meter-label"><span>${esc(s.used != null && s.limit != null ? `${serviceFmt(s.used)} / ${serviceFmt(s.limit)} ${s.unit || ""} ${t("service_used").toLocaleLowerCase(loc())}` : "")}</span><b>${esc(t("service_remaining_pct", {p:pct}))}</b></div>`;
+  const cycle = cycleAt ? `<div class="svc-cycle">${icon("clock")}<span>${esc(cycleLabel)}</span><b>${esc(serviceDate(cycleAt))}</b></div>` : "";
+  return `<article class="service-card kind-${esc(s.kind || "credits")}"><div class="svc-head"><div class="svc-ident"><span class="service-mark">${icon(iconName)}</span><div><b class="svc-name">${esc(s.name)}</b><div class="svc-sub">${esc(s.plan || label)}</div></div></div><span class="badge ${s.status === "connected" ? "ok" : s.status === "error" ? "empty" : "off"}">${esc(status)}</span></div>
+    ${value ? `<div class="svc-val num">${esc(value)}</div>` : s.error ? `<div class="svc-val svc-error">${esc(t("service_error"))}</div>` : `<div class="svc-val">${esc(t(s.status === "needs_auth" ? "service_needs_auth" : "service_not_configured"))}</div>`}
+    ${meter}${cycle}${bits.length ? `<div class="svc-note">${bits.map(esc).join(" · ")}</div>` : ""}${s.error ? `<div class="svc-note error">${esc(s.error)}</div>` : ""}</article>`;
 }
 function renderServiceCards(v) {
   const xs = (v.services || []).filter(s => s.status === "connected" || s.status === "manual" && s.configured || s.status === "error" && (s.api_key_saved || s.preference === "cli" || s.preference === "api"));
@@ -2396,6 +2423,11 @@ function calEvents(v) {
     if (r.on != null && r.held?.back_at) push(r.held.back_at, {p: "fb", label: t("ev_return", {a: r.name}), short: r.name});
     for (const e of [r.own, ...r.chain]) { const k = e.runtime + "|" + e.model; if (e.closed_until && !seen.has(k)) { seen.add(k); push(e.closed_until, {p: "fb", label: t("ev_open", {x: `${e.runtime} ${e.model}`}), short: e.runtime}); } }
   }
+  for (const s of v.services || []) {
+    if (s.status !== "connected" && !(s.status === "manual" && s.configured)) continue;
+    if (s.reset_at) push(s.reset_at, {p: "other", grp: `${s.id}|reset`, label: `${s.name} · ${t("service_cycle_reset")}`, short: s.name, big: true});
+    if (s.renewal) push(s.renewal, {p: "other", grp: `${s.id}|renewal`, label: `${s.name} · ${t("service_cycle_renewal")}`, short: s.name, big: true});
+  }
   return E.sort((a, b) => a.at - b.at);
 }
 // OpenRouter's free requests reset every day at 00:00 UTC; show that moment inside each local day
@@ -2455,7 +2487,7 @@ function renderCal(v) {
       : `<p class="state" style="padding:4px 0">${esc(t(isToday && dl.length ? "day_none_left" : "day_none"))}</p>`)
     + (gone.length ? `<button type="button" class="link cal-past" id="cal_past">${esc(t(CAL.past ? "day_hide_past" : "day_show_past", {n: gone.length}))}</button>` : "")
     + (!v.quotas?.claude?.manual?.weekly_reset ? `<p class="cal-hint">${icon("info", "sm")} <a class="link" href="#settings/claude">${esc(t("no_weekly"))}</a></p>` : "")
-    + `<div class="cal-legend"><span>${ptile("claude", true)}Claude</span><span>${ptile("codex", true)}Codex</span><span>${ptile("antigravity", true)}Antigravity</span><span>${ptile("openrouter", true)}OpenRouter</span><span>${PTILE("fb")}${esc(t("cal_fb"))}</span><span><i class="tone-sw"></i>${esc(t("cal_tone"))}</span></div>`;
+    + `<div class="cal-legend"><span>${ptile("claude", true)}Claude</span><span>${ptile("codex", true)}Codex</span><span>${ptile("antigravity", true)}Antigravity</span><span>${ptile("openrouter", true)}OpenRouter</span><span>${PTILE("fb")}${esc(t("cal_fb"))}</span><span>${ptile("other", true)}${esc(t("service_title"))}</span><span><i class="tone-sw"></i>${esc(t("cal_tone"))}</span></div>`;
 }
 $("cal_mode").querySelectorAll("button").forEach(b => b.onclick = () => { F.cal = b.dataset.cm; save(); CAL.anchor = CAL.sel; safe(renderCal); });
 const calShift = k => { const m = F.cal === "month"; CAL.anchor = m ? new Date(CAL.anchor.getFullYear(), CAL.anchor.getMonth() + k, 1) : addD(CAL.anchor, 7 * k); CAL.sel = m ? CAL.anchor : addD(CAL.sel, 7 * k); safe(renderCal); };
