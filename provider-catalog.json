@@ -8,6 +8,7 @@
       "unit": "USD",
       "methods": ["cli", "mcp"],
       "editable_name": true,
+      "cli": {"command": "tinyfish", "version_args": ["--version"]},
       "mcp_url": "https://agent.tinyfish.ai/mcp"
     },
     {
@@ -21,6 +22,7 @@
       "api_accounts": true,
       "cli_preference": true,
       "cli_login_hint": "service_cli_login",
+      "cli": {"command": "elevenlabs", "version_args": ["--version"], "login_args": ["auth", "login"]},
       "mcp_url": "https://api.elevenlabs.io/v1/mcp"
     },
     {
@@ -35,6 +37,7 @@
       "cli_preference": true,
       "cli_login_hint": "service_cli_login_higgs",
       "mcp_hint": "service_mcp_higgs",
+      "cli": {"command": "higgsfield", "version_args": ["--version"], "login_args": ["auth", "login"]},
       "mcp_url": "https://mcp.higgsfield.ai/mcp"
     },
     {

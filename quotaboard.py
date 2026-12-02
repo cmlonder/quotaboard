@@ -507,16 +507,20 @@ def provider_login_pending(provider):
 
 
 def start_provider_login(provider):
-    commands = {"elevenlabs": "elevenlabs", "higgsfield": "higgsfield"}
-    command = commands.get(provider)
-    cli = shutil.which(command) if command else None
-    if not cli:
+    definition = PROVIDERS_BY_ID.get(provider) or {}
+    cli_config = definition.get("cli") or {}
+    command = cli_config.get("command")
+    arguments = cli_config.get("login_args")
+    if not command or not isinstance(arguments, list) or not arguments:
+        raise RuntimeError(f"{provider} has no supported CLI sign-in flow.")
+    executable = shutil.which(command) if command else None
+    if not executable:
         raise RuntimeError(f"{provider} CLI is not installed or not on PATH.")
     with LOGIN_LOCK:
         process = LOGIN_PROCESSES.get(provider)
         if process and process.poll() is None:
             return {"message": "Sign-in is already waiting in your browser.", "pending": True}
-        process = subprocess.Popen([cli, "auth", "login"], cwd=os.path.expanduser("~"),
+        process = subprocess.Popen([executable, *arguments], cwd=os.path.expanduser("~"),
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                    start_new_session=True)
         LOGIN_PROCESSES[provider] = process
@@ -546,6 +550,32 @@ def manual_service(name, label, unit, config):
                         remaining=m.get("remaining"), limit=m.get("limit"), used=m.get("used"),
                         reset_at=m.get("reset_at"), renewal=m.get("renewal"), plan=m.get("plan"),
                         cost=m.get("cost"), currency=m.get("currency") or "USD", at=m.get("at"))
+
+
+def src_local_clis():
+    """Discover catalog-listed local CLIs without returning environment variables or credentials."""
+    out = []
+    for p in PROVIDER_CATALOG:
+        cli = p.get("cli") or {}
+        command = cli.get("command")
+        if not command:
+            continue
+        path = shutil.which(command)
+        row = {"provider": p["id"], "name": p["name"], "command": command,
+               "installed": bool(path), "path": path, "version": None, "version_error": None}
+        if path:
+            args = cli.get("version_args") or ["--version"]
+            try:
+                result = subprocess.run([path, *args], capture_output=True, text=True, timeout=5,
+                                        stdin=subprocess.DEVNULL)
+                version = (result.stdout or result.stderr).strip().splitlines()
+                row["version"] = version[0][:120] if version else None
+                if result.returncode:
+                    row["version_error"] = f"version command exited {result.returncode}"
+            except Exception as e:
+                row["version_error"] = f"{type(e).__name__}: {e}"[:120]
+        out.append(row)
+    return out
 
 
 def custom_manual_services(config):
@@ -970,7 +1000,7 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Provider display name saved."}
-    if name in ("elevenlabs", "higgsfield") and body.get("login"):
+    if name in PROVIDERS_BY_ID and body.get("login"):
         result = start_provider_login(name)
         refresh("services", src_services)
         return result
@@ -1443,7 +1473,7 @@ def src_stop_files():
 
 
 SOURCES = [("blocks", src_blocks, 60), ("scan", src_scan, 60), ("daily", src_daily, 180), ("quotas", src_quotas, 300),
-           ("services", src_services, 300),
+           ("services", src_services, 300), ("local_clis", src_local_clis, 900),
            ("agent_mcp", src_agent_mcp, 300),
            ("catalog", src_catalog, 6 * 3600),
            ("stop_files", src_stop_files, 30), ("reminders", src_reminders, 300)]
@@ -1663,7 +1693,7 @@ def view():
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
            "quotas": D.get("quotas") or {}, "services": D.get("services") or [],
-           "provider_catalog": PROVIDER_CATALOG,
+           "provider_catalog": PROVIDER_CATALOG, "local_clis": D.get("local_clis") or [],
            "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
                                   "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
                                  for a in service_config().get("provider_accounts", []) if isinstance(a, dict)],
@@ -2058,7 +2088,8 @@ def act_local_tools(body):
         fb.update(status_command=fallback_commands[0], switch_command=fallback_commands[1],
                   restore_command=fallback_commands[2])
     save_user_config(CFG)
-    for name, fn, every in (("multica", src_multica, 300), ("agents", src_agents, 30), ("issues", src_issues, 600)):
+    for name, fn, every in (("multica", src_multica, 300), ("agents", src_agents, 30), ("issues", src_issues, 600),
+                            ("local_clis", src_local_clis, 900)):
         ensure_collector(name, fn, every)
     NEXT["multica"] = 0
     refresh("multica", src_multica)
