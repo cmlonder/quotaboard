@@ -433,8 +433,14 @@ def service_item(name, label, status, **fields):
     return {"id": name, "name": label, "status": status, **fields}
 
 
+def service_display_name(config, provider, default):
+    value = str((config.get("display_names") or {}).get(provider) or "").strip()
+    return value[:80] or default
+
+
 def manual_service(name, label, unit, config):
     m = (config.get("manual") or {}).get(name) or {}
+    label = service_display_name(config, name, label)
     kind = "subscription" if name == "astro" else "credits"
     if not m:
         return service_item(name, label, "manual", unit=unit, kind=kind, configured=False)
@@ -522,14 +528,14 @@ def src_services():
                     return None
             activity = {"searches": usage_count(["tinyfish", "search", "usage"]),
                         "fetches": usage_count(["tinyfish", "fetch", "usage"]), "since": since}
-            out.append(service_item("tinyfish", "TinyFish", "connected", kind="credits", method="cli", balance=float(d.get("available_balance", 0)),
+            out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "connected", kind="credits", method="cli", balance=float(d.get("available_balance", 0)),
                                     currency=d.get("currency") or "USD", at=d.get("as_of"),
                                     auto_reload=(d.get("auto_reload") or {}).get("state"), rates=d.get("rates", {}).get("meters", []),
                                     activity=activity))
         except Exception as e:
-            out.append(service_item("tinyfish", "TinyFish", "error", error=f"{type(e).__name__}: {e}"[:180]))
+            out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "error", error=f"{type(e).__name__}: {e}"[:180]))
     else:
-        out.append(service_item("tinyfish", "TinyFish", "unavailable", unit="USD"))
+        out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "unavailable", unit="USD"))
 
     # Prefer the official CLI's Keychain OAuth session; use the read-only API key endpoint as fallback.
     key = service_key("elevenlabs", "ELEVENLABS_API_KEY")
@@ -567,7 +573,7 @@ def src_services():
             d = json.load(urllib.request.urlopen(req, timeout=20))
             method = "api"
         else:
-            out.append(service_item("elevenlabs", "ElevenLabs", "needs_auth", unit="characters",
+            out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), "needs_auth", unit="characters",
                                     cli_available=cli_available, cli_logged=cli_logged, preference=pref,
                                     api_key_saved=api_key_saved))
             d = None
@@ -576,7 +582,7 @@ def src_services():
             pass
         else:
             used, limit = d.get("character_count"), d.get("character_limit")
-            out.append(service_item("elevenlabs", "ElevenLabs", "connected", kind="usage", plan=d.get("tier"), used=used,
+            out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), "connected", kind="usage", plan=d.get("tier"), used=used,
                                     limit=limit, remaining=max(0, limit - used) if isinstance(used, int) and isinstance(limit, int) else None,
                                     unit="characters", reset_at=datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat()
                                     if d.get("next_character_count_reset_unix") else None,
@@ -587,7 +593,7 @@ def src_services():
     except Exception as e:
         code = getattr(e, "code", None)
         status = "needs_auth" if isinstance(e, PermissionError) else "error"
-        out.append(service_item("elevenlabs", "ElevenLabs", status,
+        out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), status,
                                 error=f"HTTP {code}" if code else str(e)[:180] if status == "error" else None,
                                 cli_available=cli_available, cli_logged=cli_logged, preference=pref,
                                 api_key_saved=api_key_saved,
@@ -603,7 +609,7 @@ def src_services():
         try:
             account = json.loads(sh(["higgsfield", "account", "status", "--json"], timeout=20))
             balance = account.get("credits")
-            out.append(service_item("higgsfield", "Higgsfield", "connected", kind="credits", method="cli",
+            out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "connected", kind="credits", method="cli",
                                     balance=float(balance) if balance is not None else None,
                                     currency="credits", plan=account.get("subscription_plan_type"),
                                     cli_available=True, preference=pref, api_key_saved=api_key_saved,
@@ -617,13 +623,13 @@ def src_services():
         else:
             hint = ("Select a workspace: higgsfield workspace list, then higgsfield workspace set <id>."
                     if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
-            out.append(service_item("higgsfield", "Higgsfield", "needs_auth", error=hint,
+            out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", error=hint,
                                     cli_available=cli_available, preference=pref, api_key_saved=api_key_saved,
                                     unit="credits"))
             cli_selected = False
     if pref == "api" or (pref == "auto" and key and (not cli_available or cli_error)) or (pref == "cli" and key and cli_error):
         if not key:
-            out.append(service_item("higgsfield", "Higgsfield", "needs_auth", unit="credits / 30 d",
+            out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", unit="credits / 30 d",
                                     cli_available=cli_available, preference=pref, api_key_saved=api_key_saved))
         else:
             try:
@@ -645,24 +651,24 @@ def src_services():
                         break
                 gens = [r for r in rows if r.get("type") == "generation"]
                 used = sum(float(r.get("credits") or 0) for r in gens)
-                out.append(service_item("higgsfield", "Higgsfield", "connected", kind="usage", method="api", used=round(used, 2),
+                out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "connected", kind="usage", method="api", used=round(used, 2),
                                         count=len(gens), unit="credits / 30 d", period_start=d.get("starting_at"),
                                         has_more=bool(page), api_key_saved=api_key_saved, cli_available=cli_available,
                                         preference=pref, at=d.get("generated_at") or now().isoformat()))
             except Exception as e:
                 code = getattr(e, "code", None)
-                out.append(service_item("higgsfield", "Higgsfield", "error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
+                out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
                                         api_key_saved=api_key_saved, cli_available=cli_available, preference=pref,
                                         unit="credits / 30 d"))
     elif cli_selected and not cli_available:
-        out.append(service_item("higgsfield", "Higgsfield", "unavailable", error="Install the Higgsfield CLI or choose API mode.",
+        out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "unavailable", error="Install the Higgsfield CLI or choose API mode.",
                                 preference=pref, unit="credits"))
     elif not any(s["id"] == "higgsfield" for s in out):
         hint = None
         if cli_available and cli_error:
             hint = ("Select a workspace: higgsfield workspace list, then higgsfield workspace set <id>."
                     if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
-        out.append(service_item("higgsfield", "Higgsfield", "needs_auth", unit="credits",
+        out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", unit="credits",
                                 error=hint, cli_available=cli_available, preference=pref,
                                 api_key_saved=api_key_saved))
 
@@ -769,6 +775,16 @@ def act_service_integration(body):
     name = str(body.get("provider") or "")
     cfg = service_config()
     creds = cfg.setdefault("credentials", {})
+    if name == "tinyfish" and "display_name" in body:
+        label = str(body.get("display_name") or "").strip()[:80]
+        names = cfg.setdefault("display_names", {})
+        if label:
+            names[name] = label
+        else:
+            names.pop(name, None)
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Provider display name saved."}
     if name == "custom:add":
         label = str(body.get("name") or "").strip()[:80]
         kind = str(body.get("kind") or "credits")
@@ -810,6 +826,16 @@ def act_service_integration(body):
         refresh("services", src_services)
         return {"message": "Custom service saved."}
     if name in ("elevenlabs", "higgsfield"):
+        if "display_name" in body:
+            label = str(body.get("display_name") or "").strip()[:80]
+            names = cfg.setdefault("display_names", {})
+            if label:
+                names[name] = label
+            else:
+                names.pop(name, None)
+            save_service_config(cfg)
+            refresh("services", src_services)
+            return {"message": "Provider display name saved."}
         if name in ("elevenlabs", "higgsfield") and "preference" in body:
             preference = str(body.get("preference") or "auto")
             if preference not in ("auto", "cli", "api"):
@@ -832,6 +858,13 @@ def act_service_integration(body):
     if name not in ("suno", "capcut", "astro"):
         raise ValueError("unknown integration")
     m = cfg.setdefault("manual", {}).setdefault(name, {})
+    if "display_name" in body:
+        label = str(body.get("display_name") or "").strip()[:80]
+        names = cfg.setdefault("display_names", {})
+        if label:
+            names[name] = label
+        else:
+            names.pop(name, None)
     for field in ("remaining", "limit", "used", "cost"):
         raw = body.get(field)
         if raw in (None, ""):
