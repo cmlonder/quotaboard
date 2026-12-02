@@ -49,12 +49,39 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "quotaboard.html")
+PROVIDER_CATALOG_FILE = os.path.join(HERE, "provider-catalog.json")
 CONFIG_DIR = os.path.expanduser("~/.config/quotaboard")
 WEIGHT = (1.0, 5.0, 1.25, 0.1)  # input, output, cache write, cache read — relative to the input price
 CLAUDE_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
 THINKING = ["low", "medium", "high", "xhigh", "max"]
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 ACTIVE = ("queued", "dispatched", "running")
+
+
+def load_provider_catalog():
+    with open(PROVIDER_CATALOG_FILE, encoding="utf-8") as f:
+        doc = json.load(f)
+    providers = doc.get("providers") if isinstance(doc, dict) else None
+    if not isinstance(doc, dict) or doc.get("schema_version") != 1 or not isinstance(providers, list):
+        raise ValueError("Invalid provider catalog schema.")
+    ids = set()
+    for p in providers:
+        if not isinstance(p, dict) or not p.get("id") or not p.get("name"):
+            raise ValueError("Each provider needs an id and name.")
+        if p["id"] in ids:
+            raise ValueError(f"Duplicate provider id: {p['id']}")
+        ids.add(p["id"])
+        if p.get("mcp_url"):
+            u = urllib.parse.urlsplit(p["mcp_url"])
+            if u.scheme not in ("https", "http") or not u.hostname or u.username or u.password:
+                raise ValueError(f"Invalid MCP URL for {p['id']}.")
+            if u.scheme == "http" and u.hostname not in ("localhost", "127.0.0.1", "::1"):
+                raise ValueError(f"Remote MCP endpoints must use HTTPS: {p['id']}.")
+    return providers
+
+
+PROVIDER_CATALOG = load_provider_catalog()
+PROVIDERS_BY_ID = {p["id"]: p for p in PROVIDER_CATALOG}
 
 LOCK = threading.Lock()
 DATA = {"sources": {}}  # source name -> payload; "sources" -> source name -> {ok, at, error}
@@ -510,8 +537,9 @@ def service_display_name(config, provider, default):
 
 def manual_service(name, label, unit, config):
     m = (config.get("manual") or {}).get(name) or {}
+    definition = PROVIDERS_BY_ID.get(name, {})
     label = service_display_name(config, name, label)
-    kind = "subscription" if name == "astro" else "credits"
+    kind = definition.get("kind", "credits")
     if not m:
         return service_item(name, label, "manual", unit=unit, kind=kind, configured=False)
     return service_item(name, label, "manual", unit=m.get("unit") or unit, kind=kind, configured=True,
@@ -534,13 +562,7 @@ def custom_manual_services(config):
     return out
 
 
-AGENT_MCP = {
-    "tinyfish": ("TinyFish", "https://agent.tinyfish.ai/mcp"),
-    "astro": ("Astro ASO", "http://127.0.0.1:8089/mcp"),
-    "elevenlabs": ("ElevenLabs", "https://api.elevenlabs.io/v1/mcp"),
-    "higgsfield": ("Higgsfield", "https://mcp.higgsfield.ai/mcp"),
-    "suno": ("Suno", "https://api.suno.com/mcp"),
-}
+AGENT_MCP = {p["id"]: (p["name"], p["mcp_url"]) for p in PROVIDER_CATALOG if p.get("mcp_url")}
 
 
 def same_mcp_endpoint(left, right):
@@ -577,9 +599,12 @@ def src_agent_mcp():
             catalog[entry["id"]] = (entry["name"], entry["url"])
     providers = []
     for key, (name, url) in catalog.items():
+        if key in PROVIDERS_BY_ID:
+            name = service_display_name(service_config(), key, name)
         cl = next((line for line in claude_lines if key in line), "")
         cx = codex_servers.get(key) or {}
         providers.append({"id": key, "name": name, "url": url,
+                          "hint": PROVIDERS_BY_ID.get(key, {}).get("mcp_hint"),
                           "clients": {
                               "claude": {"available": bool(claude_cli), "configured": bool(cl),
                                          "managed": bool(cl and cl.strip().startswith(key + ":")),
@@ -758,10 +783,9 @@ def src_services():
 
     out.extend(src_provider_accounts(cfg))
 
-    # Their current quota/plan fields remain manual; MCP is exposed separately to agents where available.
-    out.extend([manual_service("suno", "Suno", "credits", cfg),
-                manual_service("capcut", "CapCut", "credits", cfg),
-                manual_service("astro", "Astro ASO", "subscription", cfg)])
+    # Providers without a verified read adapter can still be tracked manually from the catalog.
+    out.extend(manual_service(p["id"], p["name"], p.get("unit", "credits"), cfg)
+               for p in PROVIDER_CATALOG if p.get("manual_tracking"))
     out.extend(custom_manual_services(cfg))
     return out
 
@@ -907,8 +931,8 @@ def act_service_integration(body):
         provider = str(body.get("account_provider") or "")
         label = str(body.get("name") or "").strip()[:80]
         key = str(body.get("key") or "").strip()
-        if provider not in ("elevenlabs", "higgsfield") or not label or not key:
-            raise ValueError("Choose ElevenLabs or Higgsfield and provide an account name and API key.")
+        if not PROVIDERS_BY_ID.get(provider, {}).get("api_accounts") or not label or not key:
+            raise ValueError("Choose a provider that supports API accounts and provide a name and API key.")
         accounts = cfg.setdefault("provider_accounts", [])
         if len(accounts) >= 10:
             raise ValueError("A maximum of 10 API accounts is supported.")
@@ -936,7 +960,7 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Provider API account removed." if body.get("disconnect") else "Provider API account saved."}
-    if name == "tinyfish" and "display_name" in body:
+    if name in PROVIDERS_BY_ID and not PROVIDERS_BY_ID[name].get("manual_tracking") and "display_name" in body:
         label = str(body.get("display_name") or "").strip()[:80]
         names = cfg.setdefault("display_names", {})
         if label:
@@ -990,7 +1014,8 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Custom service saved."}
-    if name in ("elevenlabs", "higgsfield"):
+    if name in PROVIDERS_BY_ID and not PROVIDERS_BY_ID[name].get("manual_tracking"):
+        definition = PROVIDERS_BY_ID[name]
         if "display_name" in body:
             label = str(body.get("display_name") or "").strip()[:80]
             names = cfg.setdefault("display_names", {})
@@ -1001,14 +1026,16 @@ def act_service_integration(body):
             save_service_config(cfg)
             refresh("services", src_services)
             return {"message": "Provider display name saved."}
-        if name in ("elevenlabs", "higgsfield") and "preference" in body:
+        if definition.get("cli_preference") and "preference" in body:
             preference = str(body.get("preference") or "auto")
             if preference not in ("auto", "cli", "api"):
-                raise ValueError("invalid ElevenLabs source preference")
+                raise ValueError("Choose automatic, CLI, or API mode.")
             cfg.setdefault("preferences", {})[name] = preference
             save_service_config(cfg)
             refresh("services", src_services)
-            return {"message": "ElevenLabs source preference saved."}
+            return {"message": "Provider source preference saved."}
+        if not definition.get("api_key_label"):
+            raise ValueError("This provider does not support API credentials.")
         if body.get("disconnect"):
             creds.pop(name, None)
         elif "key" in body:
@@ -1020,7 +1047,7 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Integration saved." if not body.get("disconnect") else "Integration disconnected."}
-    if name not in ("suno", "capcut", "astro"):
+    if name not in PROVIDERS_BY_ID or not PROVIDERS_BY_ID[name].get("manual_tracking"):
         raise ValueError("unknown integration")
     m = cfg.setdefault("manual", {}).setdefault(name, {})
     if "display_name" in body:
@@ -1636,6 +1663,7 @@ def view():
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
            "quotas": D.get("quotas") or {}, "services": D.get("services") or [],
+           "provider_catalog": PROVIDER_CATALOG,
            "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
                                   "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
                                  for a in service_config().get("provider_accounts", []) if isinstance(a, dict)],
