@@ -33,6 +33,7 @@ import os
 import re
 import secrets
 import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1638,6 +1639,7 @@ def view():
            "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
                                   "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
                                  for a in service_config().get("provider_accounts", []) if isinstance(a, dict)],
+           "local_tools": local_tools_view(),
            "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
            "runtimes": {rt["name"]: {"provider": rt["provider"], "agents": runtime_agents.get(rt["name"], [])}
                         for rt in runtimes.values()},
@@ -1690,6 +1692,17 @@ def fallback_view(fb, agents, runtimes, live, t_now):
 def model_mode():
     m = CFG.get("multica") or {}
     return "file" if m.get("agent_files") and m.get("push_command") else "multica" if m else None
+
+
+def local_tools_view():
+    m = CFG.get("multica") or {}
+    fb = m.get("fallback") or {}
+    return {"multica": {"configured": bool(m), "command": shlex.join(m.get("command") or []),
+                         "agent_files": x(m.get("agent_files") or ""), "days": m.get("days", 7),
+                         "push_command": shlex.join(m.get("push_command") or []), "commit": m.get("commit", True)},
+            "fallback": {"configured": bool(fb), "status_command": shlex.join(fb.get("status_command") or []),
+                         "switch_command": shlex.join(fb.get("switch_command") or []),
+                         "restore_command": shlex.join(fb.get("restore_command") or [])}}
 
 
 def catalog_for(agents, runs, cat):
@@ -1958,6 +1971,78 @@ def act_antigravity_accounts(body):
     return {"message": "Antigravity accounts saved."}
 
 
+def parse_local_command(value, label, *, required=True):
+    if not isinstance(value, str) or len(value) > 2000 or "\n" in value or "\r" in value:
+        raise ValueError(f"{label} must be a single command line.")
+    try:
+        tokens = shlex.split(value)
+    except ValueError as e:
+        raise ValueError(f"{label}: {e}")
+    if not tokens:
+        if required:
+            raise ValueError(f"{label} is required.")
+        return []
+    executable = x(tokens[0])
+    if not shutil.which(executable):
+        raise ValueError(f"Executable not found for {label}: {tokens[0]}")
+    tokens[0] = executable
+    return tokens
+
+
+SOURCE_LOCK = threading.Lock()
+
+
+def ensure_collector(name, fn, every):
+    with SOURCE_LOCK:
+        if any(current == name for current, _, _ in SOURCES):
+            return
+        SOURCES.append((name, fn, every))
+        threading.Thread(target=collector, args=(name, fn, every), daemon=True, name=f"source-{name}").start()
+
+
+def act_local_tools(body):
+    m = CFG.get("multica")
+    if not isinstance(m, dict):
+        m = CFG["multica"] = {}
+    command = parse_local_command(body.get("multica_command"), "Multica command")
+    try:
+        days = int(body.get("days", 7))
+    except (TypeError, ValueError):
+        raise ValueError("Days must be a number from 1 to 90.")
+    if not 1 <= days <= 90:
+        raise ValueError("Days must be a number from 1 to 90.")
+    agent_files = str(body.get("agent_files") or "").strip()[:1000]
+    if "\n" in agent_files or "\r" in agent_files:
+        raise ValueError("Agent files path must be a single line.")
+    push_command = parse_local_command(body.get("push_command", ""), "Push command", required=bool(agent_files))
+    fb = m.get("fallback")
+    fallback_commands = None
+    if fb:
+        status = parse_local_command(body.get("fallback_status"), "Fallback status command")
+        switch = parse_local_command(body.get("fallback_switch"), "Fallback switch command")
+        restore = parse_local_command(body.get("fallback_restore"), "Fallback restore command")
+        if "{agent_id}" not in switch or "{n}" not in switch or "{agent_id}" not in restore:
+            raise ValueError("Fallback switch needs {agent_id} and {n}; restore needs {agent_id}.")
+        fallback_commands = (status, switch, restore)
+    m.update(command=command, days=days, agent_files=agent_files or None, push_command=push_command,
+             commit=bool(body.get("commit")))
+    if fb and fallback_commands:
+        fb.update(status_command=fallback_commands[0], switch_command=fallback_commands[1],
+                  restore_command=fallback_commands[2])
+    save_user_config(CFG)
+    for name, fn, every in (("multica", src_multica, 300), ("agents", src_agents, 30), ("issues", src_issues, 600)):
+        ensure_collector(name, fn, every)
+    NEXT["multica"] = 0
+    refresh("multica", src_multica)
+    refresh("agents", src_agents)
+    refresh("issues", src_issues)
+    if fb:
+        ensure_collector("fallback", src_fallback, 60)
+        NEXT["fallback"] = 0
+        refresh("fallback", src_fallback)
+    return {"message": "Local tool settings saved. Commands run only when their related actions are used."}
+
+
 def fb_conf():
     fb = (CFG.get("multica") or {}).get("fallback") or {}
     if not fb.get("status_command"):
@@ -2037,7 +2122,7 @@ ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore":
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
            "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
-           "/api/antigravity/accounts": act_antigravity_accounts}
+           "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools}
 
 
 class Handler(BaseHTTPRequestHandler):
