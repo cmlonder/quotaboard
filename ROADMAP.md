@@ -57,13 +57,13 @@
 | Sağlayıcı | QuotaBoard'daki durum | Kalan adım |
 |---|---|---|
 | TinyFish | CLI cüzdanı ve son 30 günlük Search/Fetch ölçümleri bağlı; Claude Code MCP oturumu bağlı. Codex'te aynı resmî MCP adresi, istemcinin eklediği izleme parametreleriyle kayıtlı. | Codex'i yeniden başlatıp MCP'yi yükle. |
-| ElevenLabs | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. Yerel CLI OAuth akışı başlatıldı; QuotaBoard verisi hâlâ `needs_auth` gösteriyor, yani onay callback'i tamamlanmadı. | Açık tarayıcıdaki ElevenLabs onayını tamamla; ardından Settings > Provider accounts'tan **Refresh now** ile durumu kontrol et. |
-| Higgsfield | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. Yerel CLI OAuth akışı başlatıldı; QuotaBoard verisi hâlâ `needs_auth` gösteriyor. | Tarayıcıdaki Higgsfield onayını tamamla, sonra CLI'da çalışma alanını seç (`higgsfield workspace list`, `higgsfield workspace set <id>`); Codex'i yeniden başlat. |
+| ElevenLabs | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. CLI Keychain'de oturum var görünüyor ancak CLI üzerinden abonelik okuması 401 dönüyor; QuotaBoard'da API anahtarı kayıtlı değil ve servis şu anda hata veriyor. | API key'i CLI token'ı olarak kullanmak yerine Settings > Provider connections içindeki ElevenLabs API key alanına kaydet ve **Refresh now** ile doğrula. 401 sürerse yeni, etkin bir API key oluştur. |
+| Higgsfield | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. Yerel CLI şu anda bağlı; QuotaBoard kişisel CLI bakiyesini 3.010 kredi olarak okuyor. | Codex'i yeniden başlatıp MCP bağlantısını doğrula; istenirse çalışma alanını CLI'da seç (`higgsfield workspace list`, `higgsfield workspace set <id>`). |
 | Suno | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi; kredi ve yenilenme elle izlenebilir. | Claude Code'da `/mcp` ile, Codex'te uygulamayı yeniden başlatıp sağlayıcı OAuth'unu tamamla. |
 | Astro ASO | MCP adresi `127.0.0.1:8089` Claude Code ve Codex'e kaydedildi; yerel sunucu kapalı olduğu için Claude bağlantı kontrolü `ECONNREFUSED` dönüyor. Abonelik elle izlenebilir. | Astro > Settings > MCP Server'dan sunucuyu etkinleştir; Codex'i yeniden başlatıp iki ajanda da bağlantıyı doğrula. |
 | CapCut | Bağlantı/kredi bilgisi elle izlenebilir; ücretsiz kullanım da desteklenir. | — |
 
-Bu tablo bir MCP kaydını doğrulanmış oturum gibi göstermez. “Kayıtlı” istemci ayar dosyasına yazıldığı, “bağlı” ise istemcinin gerçekten oturum açtığı anlamına gelir. ElevenLabs ve Higgsfield CLI girişleri çalışıyor; sağlayıcı onayı tamamlanana kadar bağlantıları `needs_auth` kalır. Bu oturumda tarayıcı izin penceresi yüzünden OAuth onayı tamamlanamadı. GUI başlatımlarında QuotaBoard kullanıcı login shell'inin ve standart yerel CLI dizinlerinin PATH'ini yükler; bununla Multica, agent ve fallback kaynakları canlıda tekrar doğrulandı.
+Bu tablo bir MCP kaydını doğrulanmış oturum gibi göstermez. “Kayıtlı” istemci ayar dosyasına yazıldığı, “bağlı” ise istemcinin gerçekten oturum açtığı anlamına gelir. CLI'da giriş durumunun görünmesi, her API işleminin çalıştığını kanıtlamaz: ElevenLabs abonelik okuması ayrıca 401 ile başarısız oldu. GUI başlatımlarında QuotaBoard kullanıcı login shell'inin ve standart yerel CLI dizinlerinin PATH'ini yükler; bununla Multica, agent ve fallback kaynakları canlıda tekrar doğrulandı.
 
 ## P0 — Temel rekabet ve günlük kullanım
 
