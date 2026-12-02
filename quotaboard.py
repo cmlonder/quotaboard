@@ -38,7 +38,9 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 import urllib.request
+import urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -90,6 +92,7 @@ def load_config():
 CFG = load_config()
 PROJECTS = x(CFG["claude_projects"])
 MANUAL = os.path.join(CONFIG_DIR, "claude-percentages.json")
+SERVICE_CONFIG = os.path.join(CONFIG_DIR, "service-integrations.json")
 HOME_DIR = os.path.expanduser("~").replace("/", "-").replace(".", "-")
 
 
@@ -384,6 +387,370 @@ def src_quotas():
     HIST.record(readings)
     out["installed"] = {k: bool(shutil.which(k)) for k in ("claude", "codex", "opencode", "gemini", "agy", "ccusage", "multica")}
     return out
+
+
+def service_config():
+    try:
+        d = json.load(open(SERVICE_CONFIG, encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_service_config(d):
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    tmp = SERVICE_CONFIG + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp, SERVICE_CONFIG)
+    os.chmod(SERVICE_CONFIG, 0o600)
+
+
+def service_key(name, env):
+    return service_config().get("credentials", {}).get(name) or os.environ.get(env) or ""
+
+
+def service_item(name, label, status, **fields):
+    return {"id": name, "name": label, "status": status, **fields}
+
+
+def manual_service(name, label, unit, config):
+    m = (config.get("manual") or {}).get(name) or {}
+    if not m:
+        return service_item(name, label, "manual", unit=unit, configured=False)
+    return service_item(name, label, "manual", unit=m.get("unit") or unit, configured=True,
+                        remaining=m.get("remaining"), limit=m.get("limit"), used=m.get("used"),
+                        reset_at=m.get("reset_at"), renewal=m.get("renewal"), plan=m.get("plan"),
+                        cost=m.get("cost"), currency=m.get("currency") or "USD", at=m.get("at"))
+
+
+AGENT_MCP = {
+    "tinyfish": ("TinyFish", "https://agent.tinyfish.ai/mcp"),
+    "astro": ("Astro ASO", "http://127.0.0.1:8089/mcp"),
+    "elevenlabs": ("ElevenLabs", "https://api.elevenlabs.io/v1/mcp"),
+    "higgsfield": ("Higgsfield", "https://mcp.higgsfield.ai/mcp"),
+    "suno": ("Suno", "https://api.suno.com/mcp"),
+}
+
+
+def src_agent_mcp():
+    """Report known MCP providers registered for Claude Code and Codex."""
+    claude_cli = shutil.which("claude")
+    claude_lines = []
+    error = None
+    if claude_cli:
+        try:
+            claude_lines = sh([claude_cli, "mcp", "list"], timeout=35).lower().splitlines()
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"[:160]
+    codex_path = os.path.expanduser("~/.codex/config.toml")
+    codex_servers = {}
+    if os.path.isfile(codex_path):
+        try:
+            codex_servers = (tomllib.loads(open(codex_path, encoding="utf-8").read()).get("mcp_servers") or {})
+        except Exception:
+            error = error or "Codex MCP config could not be parsed."
+    managed_codex = (service_config().get("agent_mcp") or {}).get("codex") or {}
+    providers = []
+    for key, (name, url) in AGENT_MCP.items():
+        cl = next((line for line in claude_lines if key in line), "")
+        cx = codex_servers.get(key) or {}
+        providers.append({"id": key, "name": name, "url": url,
+                          "clients": {
+                              "claude": {"available": bool(claude_cli), "configured": bool(cl),
+                                         "managed": bool(cl and cl.strip().startswith(key + ":")),
+                                         "connected": bool(cl and "connected" in cl)},
+                              "codex": {"available": bool(shutil.which("codex") or os.path.isfile(codex_path)),
+                                        "configured": bool(cx), "managed": bool(managed_codex.get(key)),
+                                        "connected": False, "url_matches": cx.get("url") == url if cx else False}}})
+    return {"error": error, "providers": providers,
+            "at": now().isoformat(timespec="seconds")}
+
+
+def src_services():
+    """Read-only balances and usage for supported local/provider sources; never returns credentials."""
+    cfg, out = service_config(), []
+
+    # TinyFish ships an official local CLI; its wallet command is read-only and uses its own auth store.
+    if shutil.which("tinyfish"):
+        try:
+            d = json.loads(sh(["tinyfish", "wallet", "status"], timeout=25))
+            since = (now() - timedelta(days=30)).isoformat(timespec="seconds")
+            def usage_count(args):
+                try:
+                    page = json.loads(sh(args + ["--start-after", since, "--limit", "1000"], timeout=35))
+                    return int(page.get("total", len(page.get("items") or [])))
+                except Exception:
+                    return None
+            activity = {"searches": usage_count(["tinyfish", "search", "usage"]),
+                        "fetches": usage_count(["tinyfish", "fetch", "usage"]), "since": since}
+            out.append(service_item("tinyfish", "TinyFish", "connected", method="cli", balance=float(d.get("available_balance", 0)),
+                                    currency=d.get("currency") or "USD", at=d.get("as_of"),
+                                    auto_reload=(d.get("auto_reload") or {}).get("state"), rates=d.get("rates", {}).get("meters", []),
+                                    activity=activity))
+        except Exception as e:
+            out.append(service_item("tinyfish", "TinyFish", "error", error=f"{type(e).__name__}: {e}"[:180]))
+    else:
+        out.append(service_item("tinyfish", "TinyFish", "unavailable", unit="USD"))
+
+    # Prefer the official CLI's Keychain OAuth session; use the read-only API key endpoint as fallback.
+    key = service_key("elevenlabs", "ELEVENLABS_API_KEY")
+    api_key_saved = bool((cfg.get("credentials") or {}).get("elevenlabs"))
+    pref = (cfg.get("preferences") or {}).get("elevenlabs", "auto")
+    cli_available, cli_logged = bool(shutil.which("elevenlabs")), False
+    if cli_available and pref != "api":
+        try:
+            auth = json.loads(sh(["elevenlabs", "auth", "status"], timeout=12))
+            cli_logged = any(s.get("logged_in") for s in auth.get("schemes", []))
+        except Exception:
+            cli_logged = False
+    cli_selected = pref == "cli" or (pref == "auto" and cli_logged)
+    try:
+        if cli_selected and not cli_available:
+            raise PermissionError("Install the ElevenLabs CLI or choose API fallback.")
+        if cli_selected and cli_logged:
+            try:
+                d = json.loads(sh(["elevenlabs", "user", "subscription", "get", "--format", "json"], timeout=25))
+                method = "cli"
+            except Exception:
+                if pref != "auto" or not key:
+                    raise
+                req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription",
+                                             headers={"xi-api-key": key, "Accept": "application/json"})
+                d = json.load(urllib.request.urlopen(req, timeout=20))
+                method = "api"
+        elif cli_selected and not cli_logged:
+            raise PermissionError("ElevenLabs CLI needs `elevenlabs auth login`.")
+        elif pref == "api" or (pref == "auto" and key):
+            if not key:
+                raise PermissionError("ElevenLabs API key is not configured.")
+            req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription",
+                                         headers={"xi-api-key": key, "Accept": "application/json"})
+            d = json.load(urllib.request.urlopen(req, timeout=20))
+            method = "api"
+        else:
+            out.append(service_item("elevenlabs", "ElevenLabs", "needs_auth", unit="characters",
+                                    cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                    api_key_saved=api_key_saved))
+            d = None
+            method = None
+        if d is None:
+            pass
+        else:
+            used, limit = d.get("character_count"), d.get("character_limit")
+            out.append(service_item("elevenlabs", "ElevenLabs", "connected", plan=d.get("tier"), used=used,
+                                    limit=limit, remaining=max(0, limit - used) if isinstance(used, int) and isinstance(limit, int) else None,
+                                    unit="characters", reset_at=datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat()
+                                    if d.get("next_character_count_reset_unix") else None,
+                                    overage=(d.get("current_overage") or {}).get("amount"), method=method,
+                                    cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                    api_key_saved=api_key_saved,
+                                    at=now().isoformat()))
+    except Exception as e:
+        code = getattr(e, "code", None)
+        status = "needs_auth" if isinstance(e, PermissionError) else "error"
+        out.append(service_item("elevenlabs", "ElevenLabs", status,
+                                error=f"HTTP {code}" if code else str(e)[:180] if status == "error" else None,
+                                cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                api_key_saved=api_key_saved,
+                                unit="characters"))
+
+    # Prefer Higgsfield's local account CLI for personal balance; use the org report API as fallback.
+    key = service_key("higgsfield", "HIGGSFIELD_ORG_KEY")
+    api_key_saved = bool((cfg.get("credentials") or {}).get("higgsfield"))
+    pref = (cfg.get("preferences") or {}).get("higgsfield", "auto")
+    cli_available, cli_error = bool(shutil.which("higgsfield")), None
+    cli_selected = pref == "cli" or (pref == "auto" and cli_available)
+    if cli_selected and cli_available:
+        try:
+            account = json.loads(sh(["higgsfield", "account", "status", "--json"], timeout=20))
+            balance = account.get("credits")
+            out.append(service_item("higgsfield", "Higgsfield", "connected", method="cli",
+                                    balance=float(balance) if balance is not None else None,
+                                    currency="credits", plan=account.get("subscription_plan_type"),
+                                    cli_available=True, preference=pref, api_key_saved=api_key_saved,
+                                    at=now().isoformat(timespec="seconds")))
+            cli_selected = False
+        except Exception as e:
+            cli_error = str(e)
+    if cli_selected and cli_error and pref == "cli":
+        if key:
+            cli_selected = False
+        else:
+            hint = ("Select a workspace: higgsfield workspace list, then higgsfield workspace set <id>."
+                    if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
+            out.append(service_item("higgsfield", "Higgsfield", "needs_auth", error=hint,
+                                    cli_available=cli_available, preference=pref, api_key_saved=api_key_saved,
+                                    unit="credits"))
+            cli_selected = False
+    if pref == "api" or (pref == "auto" and key and (not cli_available or cli_error)) or (pref == "cli" and key and cli_error):
+        if not key:
+            out.append(service_item("higgsfield", "Higgsfield", "needs_auth", unit="credits / 30 d",
+                                    cli_available=cli_available, preference=pref, api_key_saved=api_key_saved))
+        else:
+            try:
+                end = now()
+                start = end - timedelta(days=30)
+                rows, page, d = [], None, {}
+                for _ in range(10):
+                    params = {"starting_at": start.isoformat(timespec="seconds"),
+                              "ending_at": end.isoformat(timespec="seconds"), "limit": 1000}
+                    if page:
+                        params["page"] = page
+                    query = urllib.parse.urlencode(params)
+                    req = urllib.request.Request("https://fnf-api-gw.higgsfield.ai/fnf/v1/organization/generation_usage_report?" + query,
+                                                 headers={"x-api-key": key, "User-Agent": "QuotaBoard/1.0", "Accept": "application/json"})
+                    d = json.load(urllib.request.urlopen(req, timeout=25))
+                    rows.extend(d.get("data") or [])
+                    page = d.get("next_page") if d.get("has_more") else None
+                    if not page:
+                        break
+                gens = [r for r in rows if r.get("type") == "generation"]
+                used = sum(float(r.get("credits") or 0) for r in gens)
+                out.append(service_item("higgsfield", "Higgsfield", "connected", method="api", used=round(used, 2),
+                                        count=len(gens), unit="credits / 30 d", period_start=d.get("starting_at"),
+                                        has_more=bool(page), api_key_saved=api_key_saved, cli_available=cli_available,
+                                        preference=pref, at=d.get("generated_at") or now().isoformat()))
+            except Exception as e:
+                code = getattr(e, "code", None)
+                out.append(service_item("higgsfield", "Higgsfield", "error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
+                                        api_key_saved=api_key_saved, cli_available=cli_available, preference=pref,
+                                        unit="credits / 30 d"))
+    elif cli_selected and not cli_available:
+        out.append(service_item("higgsfield", "Higgsfield", "unavailable", error="Install the Higgsfield CLI or choose API mode.",
+                                preference=pref, unit="credits"))
+    elif not any(s["id"] == "higgsfield" for s in out):
+        hint = None
+        if cli_available and cli_error:
+            hint = ("Select a workspace: higgsfield workspace list, then higgsfield workspace set <id>."
+                    if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
+        out.append(service_item("higgsfield", "Higgsfield", "needs_auth", unit="credits",
+                                error=hint, cli_available=cli_available, preference=pref,
+                                api_key_saved=api_key_saved))
+
+    # Their current quota/plan fields remain manual; MCP is exposed separately to agents where available.
+    out.extend([manual_service("suno", "Suno", "credits", cfg),
+                manual_service("capcut", "CapCut", "credits", cfg),
+                manual_service("astro", "Astro ASO", "subscription", cfg)])
+    return out
+
+
+def act_agent_mcp(body):
+    provider = str(body.get("provider") or "")
+    client = str(body.get("client") or "claude")
+    if provider not in AGENT_MCP:
+        raise ValueError("unknown MCP provider")
+    name, url = provider, AGENT_MCP[provider][1]
+    if client == "codex":
+        path = os.path.expanduser("~/.codex/config.toml")
+        text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+        try:
+            data = tomllib.loads(text)
+        except Exception as e:
+            raise RuntimeError(f"Cannot parse Codex config: {type(e).__name__}")
+        servers = data.get("mcp_servers") or {}
+        current = servers.get(name)
+        cfg = service_config()
+        managed = (cfg.get("agent_mcp") or {}).get("codex") or {}
+        if body.get("remove"):
+            if not managed.get(name) or not current or current.get("url") != url:
+                raise RuntimeError("This MCP entry was not created by QuotaBoard or was edited; leaving it untouched.")
+            marker = re.compile(rf"^\[mcp_servers\.{re.escape(name)}\]\s*$", re.M)
+            match = marker.search(text)
+            if not match:
+                raise RuntimeError("Managed Codex MCP section was not found; leaving the file untouched.")
+            next_section = re.search(r"^\[+[^\n]+\]\s*$", text[match.end():], re.M)
+            end = match.end() + next_section.start() if next_section else len(text)
+            text = (text[:match.start()].rstrip() + "\n" + text[end:].lstrip("\n"))
+            managed.pop(name, None)
+        else:
+            if current:
+                if current.get("url") == url:
+                    return {"message": f"{provider} MCP is already configured in Codex."}
+                raise RuntimeError("Codex already has this MCP name with a different URL; leaving it untouched.")
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            section = f"[mcp_servers.{name}]\nurl = {json.dumps(url)}\n"
+            text = text.rstrip() + "\n\n" + section
+            managed[name] = True
+        tmp = path + ".quotaboard.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+        os.chmod(path, 0o600)
+        cfg.setdefault("agent_mcp", {})["codex"] = managed
+        save_service_config(cfg)
+        refresh("agent_mcp", src_agent_mcp)
+        return {"message": f"{provider} MCP {'removed from' if body.get('remove') else 'added to'} Codex. Restart Codex to load changes."}
+    if client != "claude":
+        raise ValueError("unknown MCP client")
+    cli = shutil.which("claude")
+    if not cli:
+        raise RuntimeError("Claude Code CLI is not installed")
+    if body.get("remove"):
+        result = subprocess.run([cli, "mcp", "remove", "--scope", "user", name],
+                                capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    else:
+        result = subprocess.run([cli, "mcp", "add", "--scope", "user", "--transport", "http", name, url],
+                                capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)
+    if result.returncode:
+        message = (result.stderr or result.stdout).strip()[:300]
+        raise RuntimeError(message or "Claude Code could not update MCP configuration")
+    refresh("agent_mcp", src_agent_mcp)
+    return {"message": f"{provider} MCP {'removed' if body.get('remove') else 'added'} for Claude Code."}
+
+
+def act_service_integration(body):
+    name = str(body.get("provider") or "")
+    cfg = service_config()
+    creds = cfg.setdefault("credentials", {})
+    if name in ("elevenlabs", "higgsfield"):
+        if name in ("elevenlabs", "higgsfield") and "preference" in body:
+            preference = str(body.get("preference") or "auto")
+            if preference not in ("auto", "cli", "api"):
+                raise ValueError("invalid ElevenLabs source preference")
+            cfg.setdefault("preferences", {})[name] = preference
+            save_service_config(cfg)
+            refresh("services", src_services)
+            return {"message": "ElevenLabs source preference saved."}
+        if body.get("disconnect"):
+            creds.pop(name, None)
+        elif "key" in body:
+            key = str(body.get("key") or "").strip()
+            if key:
+                if len(key) > 4096:
+                    raise ValueError("credential too long")
+                creds[name] = key
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Integration saved." if not body.get("disconnect") else "Integration disconnected."}
+    if name not in ("suno", "capcut", "astro"):
+        raise ValueError("unknown integration")
+    m = cfg.setdefault("manual", {}).setdefault(name, {})
+    for field in ("remaining", "limit", "used", "cost"):
+        raw = body.get(field)
+        if raw in (None, ""):
+            m.pop(field, None)
+        else:
+            value = float(raw)
+            if value < 0 or value > 1e12:
+                raise ValueError(f"invalid {field}")
+            m[field] = value
+    for field in ("unit", "reset_at", "renewal", "plan", "currency"):
+        value = str(body.get(field) or "").strip()
+        if value:
+            m[field] = value[:100]
+        else:
+            m.pop(field, None)
+    if any(k in m for k in ("remaining", "limit", "used", "unit", "reset_at", "renewal", "plan", "cost", "currency")):
+        m["at"] = now().isoformat(timespec="seconds")
+    else:
+        cfg["manual"].pop(name, None)
+    save_service_config(cfg)
+    refresh("services", src_services)
+    return {"message": "Integration saved."}
 
 
 # ---------- reminders: unused quota close to its reset ----------
@@ -748,6 +1115,8 @@ def src_stop_files():
 
 
 SOURCES = [("blocks", src_blocks, 60), ("scan", src_scan, 60), ("daily", src_daily, 180), ("quotas", src_quotas, 300),
+           ("services", src_services, 300),
+           ("agent_mcp", src_agent_mcp, 300),
            ("catalog", src_catalog, 6 * 3600),
            ("stop_files", src_stop_files, 30), ("reminders", src_reminders, 300)]
 if CFG["antigravity"]:
@@ -965,7 +1334,8 @@ def view():
            "by_kind": {k: {f: round(v, 2) if isinstance(v, float) else v for f, v in d.items()} for k, d in by_kind.items()},
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
-           "quotas": D.get("quotas") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
+           "quotas": D.get("quotas") or {}, "services": D.get("services") or [],
+           "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
            "runtimes": {rt["name"]: {"provider": rt["provider"], "agents": runtime_agents.get(rt["name"], [])}
                         for rt in runtimes.values()},
            "multica": bool(CFG.get("multica")), "model_action": model_mode(), "sources": sources,
@@ -1334,7 +1704,8 @@ def act_fallback_chain(body):
 
 ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
-           "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test}
+           "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
+           "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp}
 
 
 class Handler(BaseHTTPRequestHandler):
