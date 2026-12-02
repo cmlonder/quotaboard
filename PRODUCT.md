@@ -13,7 +13,7 @@ A developer who runs several AI coding agents and creative tools on one or more 
 One local control center for connected AI accounts, plan quotas, usage credits, subscriptions, local CLI installations, and agent tool access. It shows what is approaching a limit, which source the reading came from, and what the user can do next. Success: the user can connect and manage the tools they actually use, understand capacity across unlike services without misleading totals, and act without opening several apps.
 
 ## Positioning
-QuotaBoard is local-first. It discovers existing CLIs and agent configurations, can guide the user through supported local setup, and reads data through provider adapters using CLI, API/OAuth, MCP, or manual sources where supported. Providers are not shown as connected merely because their adapter exists. Provider installation, a provider account, an agent's MCP tool access, and a quota/usage connection are separate states. No QuotaBoard account or cloud service is required.
+QuotaBoard is local-first and CLI-first. It discovers existing CLIs and agent configurations, can guide the user through supported local setup, and prefers the local CLI/session for provider subscriptions and usage. API/OAuth or manual readings are secondary options when the CLI is unavailable or does not expose the needed data. MCP is a separate agent-tool connection. Providers are not shown as connected merely because their adapter exists. Provider installation, a provider account, an agent's MCP tool access, and a quota/usage connection are separate states. No QuotaBoard account or cloud service is required.
 
 ## Operating Context
 Runs from a terminal command, served on 127.0.0.1, viewed in a desktop browser next to the agents it watches. Refreshes on its own every 30 seconds; sources refresh every 1–5 minutes.
@@ -36,5 +36,7 @@ Live data on the user's machine only. No screenshots, testimonials or usage numb
 - Never confuse a provider being supported or installed with a connected account or readable quota.
 - Keep unlike units and separate agent-tool access from usage monitoring.
 - Make account/workspace identity and the user's display name explicit and editable.
+- Prefer the provider's local CLI and its signed-in consumer/workspace subscription; do not require a separate API key when a CLI can provide the needed reading.
+- If API/OAuth is offered as a fallback, explain why it is needed and keep it optional; do not choose a different default path per provider just because one adapter was implemented first.
 - Advice is a plain rule with its reason, never a black box.
 - Local setup and account changes are visible, reversible where possible, and confirmed.
