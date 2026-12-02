@@ -200,9 +200,9 @@ def hhmm(d):
     return local(d).strftime("%H:%M") if d else ""
 
 
-def sh(args, timeout=120, cwd=None):
+def sh(args, timeout=120, cwd=None, env=None):
     r = subprocess.run([x(a) for a in args], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                       cwd=cwd)
+                       cwd=cwd, env=env)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip()[:300] or f"exit {r.returncode}")
     return r.stdout
@@ -773,26 +773,28 @@ def src_services():
     else:
         out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "unavailable", unit="USD"))
 
-    # Prefer the official CLI's Keychain OAuth session; use the read-only API key endpoint as fallback.
+    # The official ElevenLabs CLI authenticates with ELEVENLABS_API_KEY. Pass the local
+    # QuotaBoard credential only to this subprocess so CLI-first mode stays local.
     key = service_key("elevenlabs", "ELEVENLABS_API_KEY")
     login_pending = provider_login_pending("elevenlabs")
-    api_key_saved = bool((cfg.get("credentials") or {}).get("elevenlabs"))
+    api_key_saved = bool(key)
     pref = (cfg.get("preferences") or {}).get("elevenlabs", "auto")
-    cli_available, cli_logged = bool(shutil.which("elevenlabs")), False
-    if cli_available and pref != "api":
-        try:
-            auth = json.loads(sh(["elevenlabs", "auth", "status"], timeout=12))
-            cli_logged = any(s.get("logged_in") for s in auth.get("schemes", []))
-        except Exception:
-            cli_logged = False
-    cli_selected = pref == "cli" or (pref == "auto" and cli_logged)
+    cli_available = bool(shutil.which("elevenlabs"))
+    cli_logged = False
+    cli_selected = pref != "api"
     try:
         if cli_selected and not cli_available:
             raise PermissionError("Install the ElevenLabs CLI or choose API fallback.")
-        if cli_selected and cli_logged:
+        if cli_selected:
+            if not key:
+                raise PermissionError("Add an ElevenLabs API key for the local CLI.")
+            cli_env = os.environ.copy()
+            cli_env["ELEVENLABS_API_KEY"] = key
             try:
-                d = json.loads(sh(["elevenlabs", "user", "subscription", "get", "--format", "json"], timeout=25))
+                raw = sh(["elevenlabs", "user", "subscription", "get", "--format", "json"], timeout=25, env=cli_env)
+                d = json.loads(raw)
                 method = "cli"
+                cli_logged = True
             except Exception:
                 if pref != "auto" or not key:
                     raise
@@ -800,9 +802,7 @@ def src_services():
                                              headers={"xi-api-key": key, "Accept": "application/json"})
                 d = json.load(urllib.request.urlopen(req, timeout=20))
                 method = "api"
-        elif cli_selected and not cli_logged:
-            raise PermissionError("ElevenLabs CLI needs `elevenlabs auth login`.")
-        elif pref == "api" or (pref == "auto" and key):
+        elif pref == "api":
             if not key:
                 raise PermissionError("ElevenLabs API key is not configured.")
             req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription",
@@ -824,16 +824,29 @@ def src_services():
                                     unit="characters", reset_at=datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat()
                                     if d.get("next_character_count_reset_unix") else None,
                                     overage=(d.get("current_overage") or {}).get("amount"), method=method,
-                                    cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                    cli_available=cli_available, cli_logged=method == "cli", preference=pref,
                                     login_pending=login_pending,
                                     api_key_saved=api_key_saved,
                                     at=now().isoformat()))
     except Exception as e:
+        # Fern-generated CLI errors include a small JSON body on stdout; normalize
+        # authentication failures without returning any request details to the UI.
+        error_message = str(e)
+        error_code = re.search(r'"code"\s*:\s*(\d{3})', error_message)
+        if error_code:
+            error_message = f"HTTP {error_code.group(1)}"
+        try:
+            payload = json.loads(error_message)
+            code = ((payload.get("error") or {}).get("code"))
+            if code:
+                error_message = f"HTTP {code}"
+        except (ValueError, AttributeError):
+            pass
         code = getattr(e, "code", None)
         status = "needs_auth" if isinstance(e, PermissionError) else "error"
         out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), status,
-                                error=f"HTTP {code}" if code else str(e)[:180] if status == "error" else None,
-                                cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                error=f"HTTP {code}" if code else error_message[:180] if status == "error" else None,
+                                cli_available=cli_available, cli_logged=False, preference=pref,
                                 login_pending=login_pending,
                                 api_key_saved=api_key_saved,
                                 unit="characters"))

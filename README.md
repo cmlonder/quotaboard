@@ -133,13 +133,13 @@ cp config.example.json ~/.config/quotaboard/config.json
 QuotaBoard uses local CLIs for its own dashboard data where available, then a configured provider API as fallback. MCP connections for Claude Code and Codex are managed separately from Settings → Service integrations. Adding an MCP server registers it in the agent client; complete OAuth there. Restart Codex after changing its MCP list. Some MCP tools can create paid content or consume credits.
 
 - **TinyFish:** the installed CLI reads wallet balance, rates and the last 30 days of Search/Fetch request counts. The request text and URLs are not sent to the page. Its MCP can also be registered for Claude Code agents.
-- **ElevenLabs:** the official CLI uses its macOS Keychain OAuth session first; Settings lets you choose automatic (CLI then API), CLI-only or API-key mode. The optional API key is stored locally at `~/.config/quotaboard/service-integrations.json`. Its hosted MCP can be registered for Claude Code or Codex agents.
+- **ElevenLabs:** the official CLI authenticates with an API key through `ELEVENLABS_API_KEY`; QuotaBoard passes its locally stored key only to the CLI process in automatic/CLI mode. API mode remains an optional direct fallback. The key is stored at `~/.config/quotaboard/service-integrations.json`. Its hosted MCP can be registered for Claude Code or Codex agents.
 - **Higgsfield:** the official CLI reads personal credits and plan from its selected billing workspace; Settings can use CLI first or the organization usage API with a `read:usage` key. If needed, run `higgsfield auth login`, then `higgsfield workspace list` and `higgsfield workspace set <id>`. Its hosted MCP can be registered for agents, but every generation through MCP spends workspace credits.
 - **Astro ASO:** enable its built-in localhost MCP server in Astro Settings, then register it for Claude Code or Codex agents here. Plan and renewal details remain manual because its MCP exposes ASO workspace tools rather than subscription billing.
 - **Suno:** its official hosted MCP can be registered for Claude Code or Codex agents; OAuth is completed in the agent. Quota/credit readings remain manual in the dashboard.
 - **CapCut:** free-use credit/plan readings are manual. No supported local CLI/MCP quota interface was found.
 
-The official `@elevenlabs/cli` and `@higgsfield/cli` are installed globally; TinyFish was already installed. Their CLI authentication is separate from QuotaBoard. The credential file is outside the repository and has owner-only permissions. Never paste API keys into `config.json`, commit them, or include them in a screenshot.
+The official `@elevenlabs/cli` and `@higgsfield/cli` are installed globally; TinyFish was already installed. QuotaBoard's credential file is outside the repository and has owner-only permissions. Never paste API keys into `config.json`, commit them, or include them in a screenshot.
 
 ### Fallbacks
 

@@ -440,14 +440,100 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .settings-panels > [hidden] { display: none !important; }
 .settings-panels > .set { scroll-margin-top: 20px; }
 .settings-panels > .settings-group { display: grid; gap: 14px; align-content: start; }
-.set h3 { margin-bottom: 12px; }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 13.5px; }
-.set-help { font-size: 12.5px; color: var(--ink-3); margin: 0 0 12px; }
+.set h3 { margin-bottom: 8px; font-size: 15px; letter-spacing: -.012em; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule); font-size: 13.5px; }
+.set-help { font-size: 12.5px; color: var(--ink-3); margin: 0 0 16px; max-width: 76ch; line-height: 1.55; }
 .fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 12px; }
 .fields label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
 .fields input { width: 110px; border: 1px solid var(--rule-2); border-radius: 7px; padding: 6px 8px; background: var(--sheet); }
 .fields input:focus { border-color: var(--pen-blue); }
 .fields select { border:1px solid var(--rule-2); border-radius:7px; padding:6px 8px; background:var(--sheet); color:var(--ink); }
+#v-settings .settings-intro { max-width: 1540px; margin: 8px auto 22px; display: flex; align-items: center; gap: 14px; }
+#v-settings .settings-intro-mark { width: 42px; height: 42px; display: grid; place-items: center; flex: 0 0 42px; color: var(--pen-blue); background: var(--wash-blue); border-radius: 12px; }
+#v-settings .settings-intro-mark .ic { width: 21px; height: 21px; }
+#v-settings .settings-intro-copy { min-width: 0; }
+#v-settings .settings-intro h2 { margin: 0; color: var(--ink); font-size: 17px; letter-spacing: -.015em; }
+#v-settings .settings-intro p { margin: 3px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
+#v-settings .settings-local { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); background: var(--sheet); font-size: 11.5px; white-space: nowrap; }
+#v-settings .settings-local .ic { width: 14px; height: 14px; color: var(--green); }
+#v-settings .settings { max-width: 1540px; margin-inline: auto; grid-template-columns: 224px minmax(0, 1fr); gap: 22px; }
+#v-settings .settings-nav { top: 16px; padding: 5px; border-radius: 13px; background: var(--paper-2); }
+#v-settings .settings-nav a { min-height: 42px; font-size: 13px; }
+#v-settings .settings-nav a[aria-current="page"] { background: var(--sheet); box-shadow: inset 2px 0 var(--pen-blue), var(--ring); }
+#v-settings .settings-panels { gap: 12px; }
+#v-settings .settings-panels > .set,
+#v-settings .settings-panels > .settings-group > .set { padding: 20px 22px 22px; }
+#v-settings .settings-panels > .settings-group { gap: 12px; }
+#v-settings .settings-subtitle { margin: 24px 0 8px; font-size: 14px; letter-spacing: -.01em; }
+#v-settings .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); align-items: end; gap: 12px 14px; margin: 12px 0 4px; }
+#v-settings .fields label { min-width: 0; gap: 6px; color: var(--ink-2); font-size: 12px; font-weight: 560; }
+#v-settings .fields label.wide { grid-column: 1 / -1; }
+#v-settings .fields input:not([type="checkbox"]),
+#v-settings .fields select,
+#v-settings .fields textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; border: 1px solid var(--rule-2); border-radius: 9px; padding: 9px 11px; background: var(--sheet); color: var(--ink); font: 13px/1.35 var(--sans); transition: border-color .14s, box-shadow .14s, background .14s; }
+#v-settings .fields input::placeholder { color: var(--ink-3); opacity: .8; }
+#v-settings .fields input:focus-visible,
+#v-settings .fields select:focus-visible,
+#v-settings .fields textarea:focus-visible { border-color: var(--pen-blue); outline: none; box-shadow: 0 0 0 3px var(--wash-blue); }
+#v-settings .fields input[type="checkbox"] { width: 17px; height: 17px; min-height: 0; accent-color: var(--pen-blue); }
+#v-settings .fields input.local-command { width: 100%; font: 12px/1.4 var(--mono); }
+#v-settings .fields > button { min-height: 42px; justify-self: start; }
+#v-settings .fields .check-inline { grid-column: 1 / -1; flex-basis: auto; }
+#v-settings .fields .form-acts { grid-column: 1 / -1; flex-basis: auto; align-items: center; }
+#v-settings .btn { min-height: 38px; border-radius: 9px; padding: 8px 12px; font-size: 12.5px; }
+#v-settings .svc-edit { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; }
+#v-settings .svc-edit .fields { margin: 12px 0 4px; }
+#v-settings .provider-setting { padding: 16px 0 18px; border-top: 1px solid var(--rule); }
+#v-settings .provider-setting:first-child { border-top: 0; padding-top: 2px; }
+#v-settings .provider-setting-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; }
+#v-settings .provider-setting-head .provider-glyph { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; color: var(--pen-blue); background: var(--wash-blue); }
+#v-settings .provider-setting-head .provider-glyph .ic { width: 17px; height: 17px; }
+#v-settings .provider-setting-head .provider-copy { min-width: 0; display: grid; gap: 2px; }
+#v-settings .provider-setting-head strong { color: var(--ink); font-size: 13.5px; font-weight: 620; }
+#v-settings .provider-setting-head small { color: var(--ink-3); font-size: 11.5px; }
+#v-settings .provider-setting-head .badge { margin-left: auto; flex: 0 0 auto; }
+#v-settings .provider-setting-controls { margin-left: 42px; display: grid; gap: 3px; }
+#v-settings .provider-setting-controls > .fields:first-child { margin-top: 0; }
+#v-settings .connection-source { display: grid; grid-template-columns: minmax(200px, 320px) minmax(0, 1fr); gap: 8px 16px; align-items: center; }
+#v-settings .connection-choice { grid-column: 1; grid-row: 1 / span 4; min-width: 0; margin: 0; }
+#v-settings .connection-choice label { display: grid; gap: 5px; color: var(--ink-2); font-size: 12px; font-weight: 560; }
+#v-settings .connection-choice select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--rule-2); border-radius: 9px; color: var(--ink); background: var(--sheet); font: 13px/1.35 var(--sans); }
+#v-settings .connection-choice select:focus-visible { border-color: var(--pen-blue); outline: none; box-shadow: 0 0 0 3px var(--wash-blue); }
+#v-settings .connection-source > .connection-state { grid-column: 2; }
+#v-settings .connection-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+#v-settings .connection-state .ic { width: 15px; height: 15px; flex: 0 0 15px; }
+#v-settings .connection-state.error { color: var(--amber); }
+#v-settings .connection-state.error .ic { color: var(--amber); }
+#v-settings .connection-state .btn { margin-left: 2px; }
+#v-settings .settings-disclosure { border-top: 1px solid var(--rule); margin-top: 12px; padding-top: 10px; }
+#v-settings .settings-disclosure > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; color: var(--ink-2); font-size: 12.5px; font-weight: 550; min-height: 30px; }
+#v-settings .settings-disclosure > summary::-webkit-details-marker { display: none; }
+#v-settings .settings-disclosure > summary::before { content: ""; width: 7px; height: 7px; flex: 0 0 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
+#v-settings .settings-disclosure[open] > summary::before { transform: rotate(45deg) translate(-1px,-1px); }
+#v-settings .settings-disclosure > summary .ic { width: 15px; height: 15px; color: var(--ink-3); }
+#v-settings .settings-disclosure > summary .aside { margin-left: auto; max-width: 52%; text-align: right; font-size: 11.5px; font-weight: 450; }
+#v-settings .settings-disclosure > summary:hover { color: var(--ink); }
+#v-settings .settings-disclosure .set-help { margin-top: 8px; }
+#v-settings .settings-disclosure[open] > .fields { padding-top: 4px; }
+#v-settings .local-advanced { border-top: 1px solid var(--rule); margin-top: 10px; padding-top: 8px; }
+#v-settings .local-advanced summary { min-height: 30px; display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 12px; font-weight: 550; }
+#v-settings .settings-panels .sources li:first-child { border-top: 0; }
+#v-settings .keys { row-gap: 10px; }
+#v-settings .keys dd { overflow-wrap: anywhere; }
+#v-settings .set-row.check { padding-block: 12px; }
+#v-settings .mcp-provider { padding: 14px 0 16px; border-top: 1px solid var(--rule); }
+#v-settings .mcp-provider:first-child { border-top: 0; padding-top: 0; }
+#v-settings .mcp-provider-head { display: flex; align-items: flex-start; gap: 9px; }
+#v-settings .mcp-provider-head > .ic { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; color: var(--pen-blue); }
+#v-settings .mcp-provider-head b { font-size: 13px; font-weight: 620; }
+#v-settings .mcp-provider-head p { margin: 3px 0 0; color: var(--ink-3); font-size: 12px; line-height: 1.5; max-width: 74ch; }
+#v-settings .mcp-client-list { margin: 10px 0 0 25px; }
+#v-settings .mcp-client-row { display: grid; grid-template-columns: minmax(120px, 180px) auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+#v-settings .mcp-client-row:first-child { border-top: 0; }
+#v-settings .mcp-client-name { color: var(--ink-2); font-size: 12.5px; font-weight: 560; }
+#v-settings .mcp-client-row > .btn { grid-column: 4; justify-self: end; }
+#v-settings .mcp-client-row p { grid-column: 1 / -1; margin: -2px 0 2px; padding-left: 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.45; }
+#v-settings .mcp-provider > .btn { margin: 8px 0 0 25px; }
 #claude_set.flash { animation: flash 1.2s ease-out; }
 @keyframes flash { from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pen-blue) 35%, transparent), var(--shadow); } }
 .sources { list-style: none; margin: 0; padding: 0; }
@@ -663,8 +749,11 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
   .settings { grid-template-columns: 1fr; gap: 14px; }
   .settings-nav { position: static; display: flex; gap: 4px; overflow-x: auto; padding: 4px; scrollbar-width: thin; }
   .settings-nav a { flex: 0 0 auto; min-height: 38px; padding-inline: 10px; }
-  .settings-nav .ic { display: none; }
+  .settings-nav .ic { display: inline-grid; }
   .settings-panels { gap: 12px; }
+  #v-settings .settings { max-width: 900px; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #v-settings .settings-nav { position: static; }
+  #v-settings .settings-intro { max-width: 900px; }
 }
 @media (max-width: 1180px) { .bento { grid-template-columns: 1fr 1fr; } .bento > :first-child { grid-column: 1 / -1; } }
 @media (max-width: 900px) {
@@ -708,6 +797,26 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
   .toasts { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
   .subbar { position: static; }
   .lead { font-size: 22px; }
+  #v-settings .settings-intro { align-items: flex-start; margin: 2px 0 14px; gap: 10px; }
+  #v-settings .settings-intro-mark { width: 36px; height: 36px; flex-basis: 36px; border-radius: 10px; }
+  #v-settings .settings-intro h2 { font-size: 15px; }
+  #v-settings .settings-intro p { font-size: 12px; }
+  #v-settings .settings-local { margin-left: 46px; margin-top: -2px; }
+  #v-settings .settings { gap: 10px; }
+  #v-settings .settings-nav { gap: 2px; }
+  #v-settings .settings-nav a { gap: 6px; min-height: 38px; padding: 6px 9px; font-size: 12px; }
+  #v-settings .settings-nav .ic { width: 14px; height: 14px; flex-basis: 14px; }
+  #v-settings .settings-panels > .set,
+  #v-settings .settings-panels > .settings-group > .set { padding: 16px 16px 18px; }
+  #v-settings .provider-setting-controls { margin-left: 0; }
+  #v-settings .provider-setting-head { align-items: flex-start; }
+  #v-settings .provider-setting-head .badge { white-space: normal; text-align: right; }
+  #v-settings .connection-source { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  #v-settings .connection-choice { grid-column: 1; grid-row: auto; }
+  #v-settings .connection-source > .connection-state { grid-column: 1; }
+  #v-settings .mcp-client-list { margin-left: 0; }
+  #v-settings .mcp-client-row { grid-template-columns: minmax(0,1fr) auto; }
+  #v-settings .mcp-client-row > .btn { grid-column: 2; }
   .hero { grid-template-columns: 1fr; gap: 14px; padding-top: 4px; }
   .next { justify-items: start; text-align: left; min-width: 0; }
   .nx-big { font-size: 36px; }
@@ -798,6 +907,10 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
     <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="5" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.2 3.2 3.1L13 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.2 14 13H2L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M8 6v3.2M8 11.4v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.2" cy="7.2" r="3.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m7.5 9.4 5.8 4.1M10.2 11.3l1.2-1.5M11.9 12.5l1.2-1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-plug" viewBox="0 0 16 16"><path d="M5.5 2v3M10.5 2v3M3.5 5h9v2.5a4.5 4.5 0 0 1-9 0ZM8 12v2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-list" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-timeline" viewBox="0 0 16 16"><path d="M2 12.5 6 8l3 2.5 5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 14h12" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".5"/></symbol>
@@ -986,6 +1099,11 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
 
       <!-- ============ settings ============ -->
       <section class="view" id="v-settings" aria-labelledby="view_title" hidden>
+        <header class="settings-intro">
+          <span class="settings-intro-mark"><svg class="ic" id="settings_section_icon" aria-hidden="true"><use href="#i-settings"/></svg></span>
+          <div class="settings-intro-copy"><h2 id="settings_section_title"></h2><p id="settings_section_note"></p></div>
+          <span class="settings-local"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-i="settings_local_badge"></span></span>
+        </header>
         <div class="settings">
           <nav class="settings-nav" id="settings_nav" aria-label="Settings sections">
             <a href="#settings/general" data-setting-nav="general" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span data-i="settings_general"></span></a>
@@ -1364,10 +1482,68 @@ Object.assign(I18N.tr, {
 });
 Object.assign(I18N.en, {service_cli_details: "CLI installation details", service_cli_missing: "Not found on PATH", service_cli_installed: "Installed", service_cli_path: "Executable", service_cli_version: "Version"});
 Object.assign(I18N.tr, {service_cli_details: "CLI kurulum bilgileri", service_cli_missing: "PATH içinde bulunamadı", service_cli_installed: "Kurulu", service_cli_path: "Çalıştırılabilir dosya", service_cli_version: "Sürüm"});
+Object.assign(I18N.en, {
+  settings_desc_general: "Set the language and appearance for this local dashboard.",
+  settings_desc_usage: "Enter the readings QuotaBoard cannot collect directly and tune local reminders.",
+  settings_desc_integrations: "Connect the subscriptions and usage available to your local accounts. CLI is the default path; API keys are optional fallbacks.",
+  settings_desc_tools: "Manage local command-line tools separately from MCP tools used by agents.",
+  settings_desc_monitoring: "Check data freshness, configured accounts, and local controls.",
+  settings_desc_keyboard: "Keep the main sections within quick reach.",
+  settings_local_badge: "Stored on this Mac",
+  settings_account_label: "Account label",
+  settings_api_fallback: "API key fallback · optional",
+  settings_api_fallback_help: "Use this only when the CLI is unavailable or does not provide the reading you need.",
+  settings_elevenlabs_cli_key: "ElevenLabs CLI credential",
+  settings_elevenlabs_cli_key_help: "The official ElevenLabs CLI uses an API key. QuotaBoard passes it only to the local CLI process and uses the CLI first.",
+  settings_elevenlabs_key_error: "The ElevenLabs CLI rejected this API key. Replace it with a valid key.",
+  settings_elevenlabs_key_needed: "Add an API key to read your subscription through the local CLI.",
+  settings_manual_entry: "Enter a manual reading",
+  settings_cli_reconnect: "Reconnect CLI",
+  settings_cli_status_error: "CLI credentials are present, but usage could not be read.",
+  settings_api_status_error: "API fallback could not read usage",
+  settings_provider_unknown: "No usage source configured",
+  service_cli_only: "Local CLI only",
+  service_source_preference: "Selected reading path",
+  service_settings_help: "QuotaBoard checks your signed-in local CLI first. API keys are optional fallbacks; MCP access for agents is managed separately.",
+  settings_add_api_account: "Add another API account",
+  settings_add_custom_api: "Add custom API source",
+  settings_add_local_cli: "Register another local CLI",
+  settings_add_custom_mcp: "Add custom MCP server"
+});
+Object.assign(I18N.tr, {
+  settings_desc_general: "Bu yerel panonun dilini ve görünümünü ayarla.",
+  settings_desc_usage: "QuotaBoard'un doğrudan okuyamadığı ölçümleri gir, yerel hatırlatmaları düzenle.",
+  settings_desc_integrations: "Yerel hesaplarının abonelik ve kullanım verilerini bağla. Öncelik CLI'da; API anahtarı isteğe bağlı yedektir.",
+  settings_desc_tools: "Yerel komut satırı araçlarını, ajanların kullandığı MCP araçlarından ayrı yönet.",
+  settings_desc_monitoring: "Veri güncelliğini, hesapları ve yerel kontrolleri gözden geçir.",
+  settings_desc_keyboard: "Ana bölümlere klavyeden hızlıca ulaş.",
+  settings_local_badge: "Bu Mac'te saklanır",
+  settings_account_label: "Hesap etiketi",
+  settings_api_fallback: "API anahtarı yedeği · isteğe bağlı",
+  settings_api_fallback_help: "Yalnızca CLI yoksa veya gereken ölçümü sunmuyorsa kullan.",
+  settings_elevenlabs_cli_key: "ElevenLabs CLI bağlantı anahtarı",
+  settings_elevenlabs_cli_key_help: "Resmî ElevenLabs CLI API anahtarıyla çalışır. QuotaBoard anahtarı yalnızca yerel CLI işlemine verir ve önce CLI'ı kullanır.",
+  settings_elevenlabs_key_error: "ElevenLabs CLI bu API anahtarını kabul etmedi. Geçerli bir anahtarla değiştir.",
+  settings_elevenlabs_key_needed: "Aboneliğini yerel CLI ile okumak için bir API anahtarı ekle.",
+  settings_manual_entry: "Elle ölçüm gir",
+  settings_cli_reconnect: "CLI'ı yeniden bağla",
+  settings_cli_status_error: "CLI kimlik bilgisi kayıtlı, ancak kullanım verisi okunamadı.",
+  settings_api_status_error: "API yedeği kullanım verisini okuyamadı",
+  settings_provider_unknown: "Henüz kullanım kaynağı ayarlanmadı",
+  service_cli_only: "Yalnızca yerel CLI",
+  service_source_preference: "Seçili okuma yolu",
+  service_settings_help: "QuotaBoard önce oturum açılmış yerel CLI'ı kullanır. API anahtarı isteğe bağlı yedektir; ajanların MCP erişimi ayrı yönetilir.",
+  settings_add_api_account: "Başka API hesabı ekle",
+  settings_add_custom_api: "Özel API kaynağı ekle",
+  settings_add_local_cli: "Başka yerel CLI kaydet",
+  settings_add_custom_mcp: "Özel MCP sunucusu ekle"
+});
 Object.assign(I18N.en, {service_local_cli_title: "Local CLI connections", service_local_cli_help: "Register a local executable and optionally launch its own sign-in flow. QuotaBoard never runs commands when saving. A CLI without a provider adapter is tracked here but does not provide usage data.", service_local_cli_name: "Display name", service_local_cli_command: "Executable or path", service_local_cli_version_args: "Version arguments", service_local_cli_login_args: "Sign-in arguments", service_local_cli_add: "Register CLI", service_local_cli_saved: "Local CLI settings saved.", service_local_cli_added: "Local CLI registered.", service_local_cli_removed: "Local CLI registration removed.", service_local_cli_pending: "Sign-in running", service_local_cli_start: "Start sign-in", service_local_cli_no_auth: "No sign-in command configured", service_local_cli_unavailable: "Executable not found", service_local_cli_paused: "Paused", service_local_cli_unverified: "Sign-in state is not reported by this CLI.", service_local_cli_pause: "Pause", service_local_cli_enable: "Enable", service_local_cli_remove: "Remove", service_local_cli_edit: "Edit CLI settings"});
 Object.assign(I18N.tr, {service_local_cli_title: "Yerel CLI bağlantıları", service_local_cli_help: "Yerel bir çalıştırılabilir dosya kaydet, istersen kendi giriş akışını başlat. Kaydetmek komut çalıştırmaz. Sağlayıcı adaptörü olmayan CLI burada izlenir ancak kullanım verisi sağlamaz.", service_local_cli_name: "Görünen ad", service_local_cli_command: "Çalıştırılabilir dosya veya yolu", service_local_cli_version_args: "Sürüm seçenekleri", service_local_cli_login_args: "Giriş seçenekleri", service_local_cli_add: "CLI kaydet", service_local_cli_saved: "Yerel CLI ayarları kaydedildi.", service_local_cli_added: "Yerel CLI kaydedildi.", service_local_cli_removed: "Yerel CLI kaydı kaldırıldı.", service_local_cli_pending: "Giriş çalışıyor", service_local_cli_start: "Girişi başlat", service_local_cli_no_auth: "Giriş komutu tanımlı değil", service_local_cli_unavailable: "Çalıştırılabilir dosya bulunamadı", service_local_cli_paused: "Duraklatıldı", service_local_cli_unverified: "Bu CLI giriş durumunu bildirmiyor.", service_local_cli_pause: "Duraklat", service_local_cli_enable: "Etkinleştir", service_local_cli_remove: "Kaldır", service_local_cli_edit: "CLI ayarlarını düzenle"});
 Object.assign(I18N.en, {service_generic_api_title: "Custom read-only API connections", service_generic_api_help: "Connect a JSON endpoint with GET. QuotaBoard checks it when saved and every 15 minutes; the provider may bill these requests. Credentials stay in the user-only local file and go in a request header. Map dot paths like data.remaining or JSON Pointers like /data/remaining. Use HTTPS, or HTTP on localhost.", service_generic_api_name: "Connection name", service_generic_api_url: "GET endpoint URL", service_generic_api_kind: "Data category", service_generic_api_unit: "Unit", service_generic_api_currency: "Currency", service_generic_api_header: "Credential header", service_generic_api_prefix: "Header prefix", service_generic_api_key: "API key or token", service_generic_api_mapping: "JSON field mapping", service_generic_api_map_help: "Map at least one numeric amount. Saving checks the endpoint with a read-only GET.", service_generic_api_balance: "Balance path", service_generic_api_remaining: "Remaining path", service_generic_api_limit: "Limit path", service_generic_api_used: "Used path", service_generic_api_cost: "Cost path", service_generic_api_reset: "Reset time path", service_generic_api_renewal: "Renewal date path", service_generic_api_plan: "Plan name path", service_generic_api_add: "Add API connection", service_generic_api_save: "Save and check", service_generic_api_enabled: "Enable", service_generic_api_paused: "Paused", service_generic_api_remove: "Remove connection", service_generic_api_edit: "Edit connection", service_generic_api_key_saved: "Credential saved", service_generic_api_clear_key: "Remove saved credential"});
 Object.assign(I18N.tr, {service_generic_api_title: "Özel salt okunur API bağlantıları", service_generic_api_help: "JSON uç noktasını GET ile bağla. QuotaBoard kaydederken ve her 15 dakikada kontrol eder; sağlayıcı bu istekleri ücretlendirebilir. Kimlik bilgisi yalnızca sana ait yerel dosyada saklanıp istek başlığında gönderilir. `data.remaining` gibi nokta yolu veya `/data/remaining` gibi JSON Pointer eşle. HTTPS ya da localhost üzerinde HTTP kullan.", service_generic_api_name: "Bağlantı adı", service_generic_api_url: "GET uç nokta adresi", service_generic_api_kind: "Veri kategorisi", service_generic_api_unit: "Birim", service_generic_api_currency: "Para birimi", service_generic_api_header: "Kimlik bilgisi başlığı", service_generic_api_prefix: "Başlık öneki", service_generic_api_key: "API anahtarı veya token", service_generic_api_mapping: "JSON alan eşlemesi", service_generic_api_map_help: "En az bir sayısal tutar alanı eşle. Kaydederken uç nokta salt okunur GET ile kontrol edilir.", service_generic_api_balance: "Bakiye yolu", service_generic_api_remaining: "Kalan yolu", service_generic_api_limit: "Limit yolu", service_generic_api_used: "Kullanılan yolu", service_generic_api_cost: "Maliyet yolu", service_generic_api_reset: "Sıfırlanma zamanı yolu", service_generic_api_renewal: "Yenilenme tarihi yolu", service_generic_api_plan: "Plan adı yolu", service_generic_api_add: "API bağlantısı ekle", service_generic_api_save: "Kaydet ve kontrol et", service_generic_api_enabled: "Etkin", service_generic_api_paused: "Duraklatıldı", service_generic_api_remove: "Bağlantıyı kaldır", service_generic_api_edit: "Bağlantıyı düzenle", service_generic_api_key_saved: "Kimlik bilgisi kayıtlı", service_generic_api_clear_key: "Kayıtlı kimlik bilgisini kaldır"});
+Object.assign(I18N.en, {service_settings_help: "QuotaBoard checks your signed-in local CLI first. API keys are optional fallbacks; MCP access for agents is managed separately."});
+Object.assign(I18N.tr, {service_settings_help: "QuotaBoard önce oturum açılmış yerel CLI'ı kullanır. API anahtarı isteğe bağlı yedektir; ajanların MCP erişimi ayrı yönetilir."});
 let LANG = "en";
 try { LANG = localStorage.getItem("quotaboard-lang") || ((navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en"); } catch (e) {}
 const QLANG = new URLSearchParams(location.search).get("lang"); if (QLANG === "tr" || QLANG === "en") LANG = QLANG;
@@ -2013,31 +2189,47 @@ function renderServiceSetup(v) {
   const xs = Object.fromEntries((v.services || []).map(s => [s.id, s]));
   const providerCatalog = v.provider_catalog || [];
   const localCliByProvider = Object.fromEntries((v.local_clis || []).map(c => [c.provider, c]));
-  const nameForm = (id, title, s = {}) => `<form class="fields" data-service-name="${id}"><label><span>${esc(t("service_display_name"))}</span><input name="display_name" maxlength="80" value="${s.name && s.name !== title ? esc(s.name) : ""}" placeholder="${esc(title)}" aria-label="${esc(t("service_display_name_hint"))}"></label><button class="btn" type="submit">${esc(t("service_save"))}</button></form>`;
-  const keyForm = (provider) => { const {id, name, api_key_label:keyLabel} = provider, s = xs[id] || {}; return `<div class="svc-edit"><b>${esc(name)} · ${esc(t(keyLabel))}</b><form class="fields" data-service-key="${esc(id)}"><label><span>${esc(t(keyLabel))}</span><input type="password" name="key" autocomplete="new-password" placeholder="${s.api_key_saved || s.status === "connected" && s.method === "api" ? "•••••••• saved" : ""}"></label><button class="btn primary" type="submit">${esc(t("service_save"))}</button>${s.api_key_saved ? `<button class="btn" type="button" data-service-disconnect="${esc(id)}">${esc(t("service_disconnect"))}</button>` : ""}</form></div>`; };
-  const manualForm = (provider, s) => { const {id, name:title, kind, unit} = provider, subscription = kind === "subscription"; return `<div class="svc-edit"><b>${esc(s.name || title)}</b><div class="svc-note">${esc(t("service_entry_hint"))}</div><form class="fields" data-service-manual="${esc(id)}">
+  const nameForm = (id, title, s = {}) => `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>${esc(t("settings_account_label"))}</summary><form class="fields" data-service-name="${id}"><label class="wide"><span>${esc(t("service_display_name"))}</span><input name="display_name" maxlength="80" value="${s.name && s.name !== title ? esc(s.name) : ""}" placeholder="${esc(title)}" aria-label="${esc(t("service_display_name_hint"))}"></label><button class="btn" type="submit">${esc(t("service_save"))}</button></form></details>`;
+  const keyForm = (provider) => {
+    const {id, api_key_label:keyLabel} = provider, s = xs[id] || {};
+    const state = s.api_key_saved ? `<span class="aside">${esc(t("service_configured"))}${s.status === "error" && id !== "elevenlabs" ? ` · ${esc(t("settings_api_status_error"))}` : ""}</span>` : `<span class="aside">${esc(t("service_not_configured"))}</span>`;
+    const title = id === "elevenlabs" ? t("settings_elevenlabs_cli_key") : t("settings_api_fallback");
+    const help = id === "elevenlabs" ? t("settings_elevenlabs_cli_key_help") : t("settings_api_fallback_help");
+    return `<details class="settings-disclosure api-fallback" ${id === "elevenlabs" && s.status === "error" ? "open" : ""}><summary><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><span>${esc(title)}</span>${state}</summary><p class="set-help">${esc(help)}</p><form class="fields" data-service-key="${esc(id)}"><label class="wide"><span>${esc(t(keyLabel))}</span><input type="password" name="key" autocomplete="new-password" placeholder="${s.api_key_saved ? "•••••••• saved" : ""}"></label><button class="btn primary" type="submit">${esc(t("service_save"))}</button>${s.api_key_saved ? `<button class="btn" type="button" data-service-disconnect="${esc(id)}">${esc(t("service_disconnect"))}</button>` : ""}</form></details>`;
+  };
+  const manualForm = (provider, s) => { const {id, name:title, kind, unit} = provider, subscription = kind === "subscription"; return `<details class="settings-disclosure manual-reading"><summary><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>${esc(t("settings_manual_entry"))}</summary><p class="set-help">${esc(t("service_entry_hint"))}</p><form class="fields" data-service-manual="${esc(id)}">
     <label><span>${esc(t("service_display_name"))}</span><input type="text" name="display_name" maxlength="80" value="${s.name && s.name !== title ? esc(s.name) : ""}" placeholder="${esc(title)}"></label>${subscription ? `<label><span>${esc(t("service_plan"))}</span><input type="text" name="plan" value="${esc(s.plan || "")}"></label><label><span>${esc(t("service_renewal"))}</span><input type="date" name="renewal" value="${esc((s.renewal || "").slice(0,10))}"></label><label><span>${esc(t("service_cost"))}</span><input type="number" name="cost" min="0" step="0.01" value="${s.cost ?? ""}"></label><label><span>${esc(t("service_currency"))}</span><input type="text" name="currency" value="${esc(s.currency || "USD")}"></label>`
       : `<label><span>${esc(t("service_remaining"))}</span><input type="number" name="remaining" min="0" step="0.01" value="${s.remaining ?? ""}"></label><label><span>${esc(t("service_limit"))}</span><input type="number" name="limit" min="0" step="0.01" value="${s.limit ?? ""}"></label><label><span>${esc(t("service_used"))}</span><input type="number" name="used" min="0" step="0.01" value="${s.used ?? ""}"></label><label><span>${esc(t("service_unit"))}</span><input type="text" name="unit" value="${esc(s.unit || unit || "credits")}"></label><label><span>${esc(t("service_reset"))}</span><input type="date" name="reset_at" value="${esc((s.reset_at || "").slice(0,10))}"></label>`}
-    <button class="btn primary" type="submit">${esc(t("service_manual_save"))}</button></form></div>`;
+    <button class="btn primary" type="submit">${esc(t("service_manual_save"))}</button></form></details>`;
   };
   const sourceForm = provider => { const {id, name:label} = provider, s = xs[id] || {}, choice = s.preference || "auto";
     const cliLogged = s.cli_logged || s.method === "cli";
-    const note = cliLogged ? `${t("service_cli_auth")}: ${t("service_connected")}`
-      : s.cli_available && choice !== "api" ? `${t("service_cli_auth")}: ${t("service_needs_auth")}. ${s.error || t(provider.cli_login_hint || "service_cli_login")}` : "";
-    const login = s.cli_available && !cliLogged && choice !== "api";
-    return `<div class="svc-edit"><b>${esc(label)}</b><form class="fields" data-service-preference="${id}"><label><span>${esc(t("service_data_path"))}</span><select name="preference"><option value="auto" ${choice === "auto" ? "selected" : ""}>${esc(t("service_auto"))}</option><option value="cli" ${choice === "cli" ? "selected" : ""}>${esc(t("service_cli"))}</option><option value="api" ${choice === "api" ? "selected" : ""}>${esc(t("service_api"))}</option></select></label></form>${note ? `<div class="svc-note">${esc(note)}</div>` : ""}${login ? `<button class="btn" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : "service_login_start"))}</button>` : ""}</div>`;
+    const isElevenLabs = id === "elevenlabs";
+    const cliFailed = s.status === "error" && choice !== "api" && (isElevenLabs ? s.api_key_saved : cliLogged);
+    const needsLogin = !isElevenLabs && s.cli_available && !cliLogged && choice !== "api";
+    const needsElevenLabsKey = isElevenLabs && s.cli_available && !s.api_key_saved && choice !== "api";
+    const activeMethod = s.method === "cli" ? t("service_cli") : s.method === "api" ? t("service_api") : "";
+    const cliState = cliFailed
+      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t(isElevenLabs ? "settings_elevenlabs_key_error" : "settings_cli_status_error"))}${s.error ? ` · ${esc(s.error)}` : ""}</span>${!isElevenLabs ? `<button class="btn" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : "settings_cli_reconnect"))}</button>` : ""}</div>`
+      : needsLogin
+        ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>${esc(t("service_needs_auth"))}</span><button class="btn primary" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : "service_login_start"))}</button></div>`
+        : needsElevenLabsKey ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>${esc(t("settings_elevenlabs_key_needed"))}</span></div>`
+        : cliLogged ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>${esc(t("service_cli_auth"))}: ${esc(t("service_connected"))}${activeMethod ? ` · ${esc(t("service_via"))}: ${esc(activeMethod)}` : ""}</span></div>` : "";
+    const apiError = s.status === "error" && s.api_key_saved && choice !== "cli" && !cliFailed
+      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t("settings_api_status_error"))} · ${esc(s.error || "")}</span></div>` : "";
+    return `<div class="connection-source"><form class="connection-choice" data-service-preference="${id}"><label><span>${esc(t("service_data_path"))}</span><select name="preference" aria-label="${esc(t("service_data_path"))}"><option value="auto" ${choice === "auto" ? "selected" : ""}>${esc(t("service_auto"))}</option><option value="cli" ${choice === "cli" ? "selected" : ""}>${esc(t("service_cli_only"))}</option><option value="api" ${choice === "api" ? "selected" : ""}>${esc(t("service_api"))}</option></select></label></form>${activeMethod ? `<div class="connection-state">${esc(t("service_via"))}: ${esc(activeMethod)}</div>` : ""}${cliState}${apiError}</div>`;
   };
   const mcp = v.agent_mcp || {}, providers = mcp.providers || [];
-  const mcpCards = providers.map(p => `<div class="svc-edit"><b>${esc(p.name)}</b><div class="svc-note">${esc(t(p.hint || "service_mcp_auth"))}</div>${Object.entries(p.clients || {}).map(([client, c]) => {
+  const mcpCards = providers.map(p => `<section class="mcp-provider"><header class="mcp-provider-head"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg><div><b>${esc(p.name)}</b><p>${esc(t(p.hint || "service_mcp_auth"))}</p></div></header><div class="mcp-client-list">${Object.entries(p.clients || {}).map(([client, c]) => {
     const conflict = client === "codex" && c.configured && !c.url_matches;
     const status = conflict ? t("service_mcp_conflict") : c.connected ? t("service_mcp_connected") : c.configured ? t("service_mcp_configured") : t("service_mcp_not_added");
     const label = t(client === "codex" ? "service_agent_client_codex" : "service_agent_client_claude");
     const button = c.managed ? `<button class="btn" type="button" data-agent-mcp="${esc(p.id)}" data-client="${client}" data-remove="1">${esc(t("service_mcp_remove"))}</button>` : !c.configured && c.available ? `<button class="btn primary" type="button" data-agent-mcp="${esc(p.id)}" data-client="${client}">${esc(t("service_mcp_add"))}</button>` : !c.available ? `<span class="aside">${esc(t("service_mcp_missing"))}</span>` : "";
     const followup = c.managed && !c.connected ? t(client === "claude" ? "service_mcp_claude_signin" : "service_mcp_agent_restart") : "";
-    return `<div class="svc-head"><span>${esc(label)}</span><span class="badge ${c.connected ? "ok" : "off"}">${esc(status)}</span>${button}</div>${followup ? `<div class="svc-note">${esc(followup)}</div>` : ""}`;
-  }).join("")}${p.id.startsWith("custom-") && !Object.values(p.clients || {}).some(c => c.configured) ? `<button class="btn" type="button" data-mcp-catalog-delete="${esc(p.id)}">${esc(t("mcp_delete_server"))}</button>` : ""}</div>`).join("");
-  const customForm = s => `<div class="svc-edit"><b>${esc(s.name)}</b><form class="fields" data-service-manual="${esc(s.id)}"><label><span>${esc(t("service_display_name"))}</span><input type="text" name="name" maxlength="80" value="${esc(s.name)}"></label><label><span>${esc(t("service_remaining"))}</span><input type="number" name="remaining" min="0" step="0.01" value="${s.remaining ?? ""}"></label><label><span>${esc(t("service_limit"))}</span><input type="number" name="limit" min="0" step="0.01" value="${s.limit ?? ""}"></label><label><span>${esc(t("service_used"))}</span><input type="number" name="used" min="0" step="0.01" value="${s.used ?? ""}"></label><label><span>${esc(t("service_unit"))}</span><input type="text" name="unit" value="${esc(s.unit || "credits")}"></label><label><span>${esc(t("service_reset"))}</span><input type="date" name="reset_at" value="${esc((s.reset_at || "").slice(0,10))}"></label><label><span>${esc(t("service_plan"))}</span><input type="text" name="plan" value="${esc(s.plan || "")}"></label><button class="btn primary" type="submit">${esc(t("service_manual_save"))}</button><button class="btn" type="button" data-service-disconnect="${esc(s.id)}">${esc(t("service_disconnect"))}</button></form></div>`;
-  const customAdd = `<div class="svc-edit"><b>${esc(t("service_custom_add"))}</b><form class="fields" id="custom_service_add"><label><span>${esc(t("service_name"))}</span><input name="name" required maxlength="80"></label><label><span>${esc(t("service_kind"))}</span><select name="kind"><option value="credits">${esc(t("service_kind_credits"))}</option><option value="usage">${esc(t("service_kind_usage"))}</option><option value="subscription">${esc(t("service_kind_subscription"))}</option></select></label><label><span>${esc(t("service_unit"))}</span><input name="unit" value="credits" maxlength="40"></label><button class="btn primary" type="submit">${esc(t("service_custom_add_button"))}</button></form></div>`;
+    return `<div class="mcp-client-row"><span class="mcp-client-name">${esc(label)}</span><span class="badge ${conflict ? "empty" : c.connected ? "ok" : "off"}">${esc(status)}</span>${button}${followup ? `<p>${esc(followup)}</p>` : ""}</div>`;
+  }).join("")}</div>${p.id.startsWith("custom-") && !Object.values(p.clients || {}).some(c => c.configured) ? `<button class="btn" type="button" data-mcp-catalog-delete="${esc(p.id)}">${esc(t("mcp_delete_server"))}</button>` : ""}</section>`).join("");
+  const customForm = s => `<div class="svc-edit"><div class="svc-head"><b>${esc(s.name)}</b><span class="badge ${s.configured ? "ok" : "off"}">${esc(s.configured ? t("service_configured") : t("service_manual"))}</span></div><details class="settings-disclosure"><summary>${esc(t("settings_manual_entry"))}</summary><form class="fields" data-service-manual="${esc(s.id)}"><label><span>${esc(t("service_display_name"))}</span><input type="text" name="name" maxlength="80" value="${esc(s.name)}"></label><label><span>${esc(t("service_remaining"))}</span><input type="number" name="remaining" min="0" step="0.01" value="${s.remaining ?? ""}"></label><label><span>${esc(t("service_limit"))}</span><input type="number" name="limit" min="0" step="0.01" value="${s.limit ?? ""}"></label><label><span>${esc(t("service_used"))}</span><input type="number" name="used" min="0" step="0.01" value="${s.used ?? ""}"></label><label><span>${esc(t("service_unit"))}</span><input type="text" name="unit" value="${esc(s.unit || "credits")}"></label><label><span>${esc(t("service_reset"))}</span><input type="date" name="reset_at" value="${esc((s.reset_at || "").slice(0,10))}"></label><label><span>${esc(t("service_plan"))}</span><input type="text" name="plan" value="${esc(s.plan || "")}"></label><button class="btn primary" type="submit">${esc(t("service_manual_save"))}</button><button class="btn" type="button" data-service-disconnect="${esc(s.id)}">${esc(t("service_disconnect"))}</button></form></details></div>`;
+  const customAdd = `<details class="settings-disclosure add-service"><summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("service_custom_add"))}</summary><form class="fields" id="custom_service_add"><label><span>${esc(t("service_name"))}</span><input name="name" required maxlength="80"></label><label><span>${esc(t("service_kind"))}</span><select name="kind"><option value="credits">${esc(t("service_kind_credits"))}</option><option value="usage">${esc(t("service_kind_usage"))}</option><option value="subscription">${esc(t("service_kind_subscription"))}</option></select></label><label><span>${esc(t("service_unit"))}</span><input name="unit" value="credits" maxlength="40"></label><button class="btn primary" type="submit">${esc(t("service_custom_add_button"))}</button></form></details>`;
   const custom = (v.services || []).filter(s => s.id.startsWith("custom-"));
   const providerAccounts = v.provider_accounts || [];
   const apiAccountRows = providerAccounts.map(a => {
@@ -2048,7 +2240,7 @@ function renderServiceSetup(v) {
     return `<div class="svc-edit"><div class="svc-head"><b>${esc(providerLabel)}</b><span class="badge ${enabled && item?.status === "connected" ? "ok" : "off"}">${esc(state)}</span></div><form class="fields" data-provider-account-name="${esc(a.id)}"><label><span>${esc(t("service_api_account_name"))}</span><input name="name" required maxlength="80" value="${esc(a.name)}"></label><button class="btn" type="submit">${esc(t("service_save"))}</button><button class="btn" type="button" data-provider-account-toggle="${esc(a.id)}" data-enabled="${enabled}">${esc(t(enabled ? "service_api_account_disable" : "service_api_account_enable"))}</button><button class="btn" type="button" data-provider-account-remove="${esc(a.id)}">${esc(t("service_disconnect"))}</button></form></div>`;
   }).join("");
   const apiProviders = providerCatalog.filter(p => p.api_accounts);
-  const apiAccountManager = apiProviders.length ? `<div class="svc-edit"><b>${esc(t("service_api_accounts"))}</b>${apiAccountRows || `<div class="svc-note">${esc(t("service_api_account_none"))}</div>`}<form class="fields" id="provider_account_add"><label><span>${esc(t("service_api_account_provider"))}</span><select name="account_provider">${apiProviders.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label><label><span>${esc(t("service_api_account_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("service_api_account_key"))}</span><input name="key" required type="password" autocomplete="new-password"></label><button class="btn primary" type="submit">${esc(t("service_api_account_add"))}</button></form></div>` : "";
+  const apiAccountManager = apiProviders.length ? `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>${esc(t("service_api_accounts"))}</summary>${apiAccountRows || `<div class="svc-note">${esc(t("service_api_account_none"))}</div>`}<form class="fields" id="provider_account_add"><label><span>${esc(t("service_api_account_provider"))}</span><select name="account_provider">${apiProviders.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label><label><span>${esc(t("service_api_account_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("service_api_account_key"))}</span><input name="key" required type="password" autocomplete="new-password"></label><button class="btn primary" type="submit">${esc(t("service_api_account_add"))}</button></form></details>` : "";
   const local = v.local_tools || {}, lm = local.multica || {}, lf = local.fallback || {};
   const customClis = (v.local_clis || []).filter(c => c.custom);
   const localCliCards = customClis.map(c => {
@@ -2058,9 +2250,9 @@ function renderServiceSetup(v) {
     const details = c.installed ? `<div class="svc-note">${esc(t("service_cli_path"))}: <span class="num">${esc(c.path)}</span>${c.login_args.length ? ` · ${esc(t("service_local_cli_unverified"))}` : ""}</div>` : "";
     return `<div class="svc-edit"><div class="svc-head"><b>${esc(c.name)}</b><span class="badge ${c.enabled && c.installed ? "ok" : "off"}">${esc(state)}</span></div>${details}${edit}<div class="fields">${login}<button class="btn" type="button" data-local-cli-toggle="${esc(c.provider)}" data-enabled="${c.enabled}">${esc(t(c.enabled ? "service_local_cli_pause" : "service_local_cli_enable"))}</button><button class="btn" type="button" data-local-cli-remove="${esc(c.provider)}">${esc(t("service_local_cli_remove"))}</button></div></div>`;
   }).join("");
-  localCliBox.innerHTML = localCliCards + `<div class="svc-edit"><form class="fields" id="local_cli_add"><label><span>${esc(t("service_local_cli_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("service_local_cli_command"))}</span><input class="local-command" name="command" required placeholder="my-provider-cli"></label><label><span>${esc(t("service_local_cli_version_args"))}</span><input class="local-command" name="version_args" value="--version"></label><label><span>${esc(t("service_local_cli_login_args"))}</span><input class="local-command" name="login_args" placeholder="auth login"></label><button class="btn primary" type="submit">${esc(t("service_local_cli_add"))}</button></form></div>`;
+  localCliBox.innerHTML = localCliCards + `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("settings_add_local_cli"))}</summary><form class="fields" id="local_cli_add"><label><span>${esc(t("service_local_cli_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("service_local_cli_command"))}</span><input class="local-command" name="command" required placeholder="my-provider-cli"></label><label><span>${esc(t("service_local_cli_version_args"))}</span><input class="local-command" name="version_args" value="--version"></label><label><span>${esc(t("service_local_cli_login_args"))}</span><input class="local-command" name="login_args" placeholder="auth login"></label><button class="btn primary" type="submit">${esc(t("service_local_cli_add"))}</button></form></details>`;
   const fallbackFields = lf.configured ? `<details class="local-advanced"><summary>${esc(t("service_local_fallback"))}</summary><p class="set-help">${esc(t("service_local_fallback_help"))}</p><label><span>${esc(t("service_local_status"))}</span><input class="local-command" name="fallback_status" required value="${esc(lf.status_command || "")}"></label><label><span>${esc(t("service_local_switch"))}</span><input class="local-command" name="fallback_switch" required value="${esc(lf.switch_command || "")}"></label><label><span>${esc(t("service_local_restore"))}</span><input class="local-command" name="fallback_restore" required value="${esc(lf.restore_command || "")}"></label></details>` : "";
-  localBox.innerHTML = `<div class="svc-edit"><b>${esc(t("service_local_multica"))}</b><form class="fields" id="local_tools_form"><label class="wide"><span>${esc(t("service_local_command"))}</span><input class="local-command" name="multica_command" required value="${esc(lm.command || "")}"></label><label class="wide"><span>${esc(t("service_local_agent_files"))}</span><input class="local-command" name="agent_files" value="${esc(lm.agent_files || "")}"></label><label><span>${esc(t("service_local_days"))}</span><input type="number" name="days" min="1" max="90" value="${lm.days ?? 7}"></label><label class="wide"><span>${esc(t("service_local_push"))}</span><input class="local-command" name="push_command" value="${esc(lm.push_command || "")}"></label><label class="check-inline"><input type="checkbox" name="commit" ${lm.commit !== false ? "checked" : ""}><span>${esc(t("service_local_commit"))}</span></label>${fallbackFields}<button class="btn primary" type="submit">${esc(t("service_local_save"))}</button></form></div>`;
+  localBox.innerHTML = `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>${esc(t("service_local_multica"))}</summary><form class="fields" id="local_tools_form"><label class="wide"><span>${esc(t("service_local_command"))}</span><input class="local-command" name="multica_command" required value="${esc(lm.command || "")}"></label><label class="wide"><span>${esc(t("service_local_agent_files"))}</span><input class="local-command" name="agent_files" value="${esc(lm.agent_files || "")}"></label><label><span>${esc(t("service_local_days"))}</span><input type="number" name="days" min="1" max="90" value="${lm.days ?? 7}"></label><label class="wide"><span>${esc(t("service_local_push"))}</span><input class="local-command" name="push_command" value="${esc(lm.push_command || "")}"></label><label class="check-inline"><input type="checkbox" name="commit" ${lm.commit !== false ? "checked" : ""}><span>${esc(t("service_local_commit"))}</span></label>${fallbackFields}<button class="btn primary" type="submit">${esc(t("service_local_save"))}</button></form></details>`;
   const providerForms = providerCatalog.map(p => {
     const s = xs[p.id] || {};
     const cli = localCliByProvider[p.id];
@@ -2069,7 +2261,10 @@ function renderServiceSetup(v) {
     const source = p.cli_preference ? sourceForm(p) : "";
     const key = p.api_key_label ? keyForm(p) : "";
     const manual = p.manual_tracking ? manualForm(p, s) : "";
-    return cliInfo + name + source + key + manual;
+    const status = s.status ? serviceStatusText(s.status) : p.cli ? t(p.cli_preference ? "service_needs_auth" : "service_unavailable") : t(p.manual_tracking ? "service_manual" : "settings_provider_unknown");
+    const statusClass = s.status === "connected" || s.status === "manual" && s.configured ? "ok" : s.status === "error" ? "empty" : "off";
+    const category = t("service_group_" + p.kind);
+    return `<article class="provider-setting"><header class="provider-setting-head"><span class="provider-glyph"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="provider-copy"><strong>${esc(s.name || p.name)}</strong><small>${esc(category)} · ${esc(p.unit)}</small></span><span class="badge ${statusClass}">${esc(status)}</span></header><div class="provider-setting-controls">${name}${source}${key}${manual}${cliInfo}</div></article>`;
   }).join("");
   box.innerHTML = providerForms + custom.map(customForm).join("") + customAdd + apiAccountManager;
   const apiMappingFields = c => {
@@ -2084,7 +2279,7 @@ function renderServiceSetup(v) {
     const info = service?.error || service?.balance != null ? service?.error || `${service.balance} ${service.currency || service.unit || ""}` : c.endpoint;
     return `<div class="svc-edit"><div class="svc-head"><b>${esc(c.name)}</b><span class="badge ${enabled && service?.status === "connected" ? "ok" : "off"}">${esc(state)}</span></div><div class="svc-note">${esc(info || c.endpoint)}</div><details class="local-advanced"><summary>${esc(t("service_generic_api_edit"))}</summary>${apiForm(c)}</details><div class="fields"><button class="btn" type="button" data-custom-api-toggle="${esc(c.id)}" data-enabled="${enabled}">${esc(t(enabled ? "service_api_account_disable" : "service_generic_api_enabled"))}</button><button class="btn" type="button" data-custom-api-remove="${esc(c.id)}">${esc(t("service_generic_api_remove"))}</button></div></div>`;
   }).join("");
-  customApiBox.innerHTML = apiCards + `<div class="svc-edit">${apiForm({})}</div>`;
+  customApiBox.innerHTML = apiCards + `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("settings_add_custom_api"))}</summary>${apiForm({})}</details>`;
   customApiBox.querySelectorAll("form[data-custom-api-save]").forEach(f => f.onsubmit = e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
@@ -2098,7 +2293,7 @@ function renderServiceSetup(v) {
   customApiBox.querySelectorAll("button[data-custom-api-toggle]").forEach(b => b.onclick = () => act("/api/custom-api", {id:b.dataset.customApiToggle, enabled:b.dataset.enabled !== "true"}));
   customApiBox.querySelectorAll("button[data-custom-api-remove]").forEach(b => b.onclick = () => act("/api/custom-api", {id:b.dataset.customApiRemove, remove:true}, t("service_generic_api_remove")));
   agentBox.innerHTML = (mcpCards || `<p class="set-help">${esc(t("service_unknown"))}</p>`)
-    + `<div class="svc-edit"><b>${esc(t("mcp_custom_add"))}</b><form class="fields" id="custom_mcp_add"><label><span>${esc(t("service_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("mcp_url"))}</span><input name="url" type="url" required placeholder="https://…/mcp"></label><button class="btn primary" type="submit">${esc(t("mcp_save"))}</button></form></div>`;
+    + `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("settings_add_custom_mcp"))}</summary><form class="fields" id="custom_mcp_add"><label><span>${esc(t("service_name"))}</span><input name="name" required maxlength="80"></label><label class="wide"><span>${esc(t("mcp_url"))}</span><input name="url" type="url" required placeholder="https://…/mcp"></label><button class="btn primary" type="submit">${esc(t("mcp_save"))}</button></form></details>`;
   box.querySelectorAll("form[data-service-key]").forEach(f => f.onsubmit = e => { e.preventDefault(); const key = new FormData(f).get("key"); act("/api/integration", {provider:f.dataset.serviceKey, key}, t("service_key_saved")); f.reset(); });
   box.querySelectorAll("form[data-service-name]").forEach(f => f.onsubmit = e => { e.preventDefault(); act("/api/integration", {provider:f.dataset.serviceName, ...Object.fromEntries(new FormData(f))}, t("service_name_saved")); });
   $("local_tools_form").onsubmit = e => { e.preventDefault(); const d=Object.fromEntries(new FormData(e.currentTarget)); d.commit=e.currentTarget.elements.commit.checked; act("/api/local-tools",d,t("service_local_saved")); };
@@ -2545,6 +2740,17 @@ function renderSettings(v) {
   const requested = F.sub.settings || "general";
   const aliases = {claude: "usage", reminders: "usage", sources: "monitoring", switches: "monitoring", keys: "keyboard"};
   const active = aliases[requested] || requested;
+  const sectionMeta = {
+    general: ["settings_general", "settings_desc_general", "i-settings"],
+    usage: ["settings_usage", "settings_desc_usage", "i-clock"],
+    integrations: ["settings_integrations", "settings_desc_integrations", "i-plug"],
+    tools: ["settings_agent_tools", "settings_desc_tools", "i-agents"],
+    monitoring: ["settings_monitoring", "settings_desc_monitoring", "i-timeline"],
+    keyboard: ["settings_keyboard", "settings_desc_keyboard", "i-list"]
+  }[active] || ["settings_general", "settings_desc_general", "i-settings"];
+  $("settings_section_title").textContent = t(sectionMeta[0]);
+  $("settings_section_note").textContent = t(sectionMeta[1]);
+  $("settings_section_icon").innerHTML = `<use href="#${sectionMeta[2]}"/>`;
   $("settings_nav").setAttribute("aria-label", t("settings_sections"));
   $("settings_nav").querySelectorAll("[data-setting-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.settingNav === active ? "page" : "false"));
   $("settings_panels").querySelectorAll("[data-setting-panel]").forEach(panel => { panel.hidden = panel.dataset.settingPanel !== active; });
@@ -2569,8 +2775,8 @@ function renderAntigravityAccounts(v) {
   if (!v || box.contains(document.activeElement)) return;
   const accounts = Object.entries(v.antigravity || {}).map(([name, a]) => ({name, command:a.command || "agy", note:a.note || "", runtimes:(a.runtimes || []).join(", ")}));
   const fields = (a, idx) => `<form class="fields" data-agy-account="${idx}"><label><span>${esc(t("agy_account_name"))}</span><input name="name" value="${esc(a.name)}" required></label><label><span>${esc(t("agy_account_cli"))}</span><input name="command" value="${esc(a.command)}" required></label><label><span>${esc(t("agy_account_note"))}</span><input name="note" value="${esc(a.note)}"></label><label><span>${esc(t("agy_account_runtimes"))}</span><input name="runtimes" value="${esc(a.runtimes)}"></label><button class="btn primary" type="submit">${esc(t("save"))}</button><button class="btn" type="button" data-agy-remove="${idx}">${esc(t("service_disconnect"))}</button></form>`;
-  box.innerHTML = accounts.map((a,i) => `<div class="svc-edit">${fields(a,i)}</div>`).join("")
-    + `<div class="svc-edit"><b>${esc(t("agy_account_add"))}</b><form class="fields" id="agy_account_new"><label><span>${esc(t("agy_account_name"))}</span><input name="name" required></label><label><span>${esc(t("agy_account_cli"))}</span><input name="command" value="agy" required></label><label><span>${esc(t("agy_account_note"))}</span><input name="note"></label><label><span>${esc(t("agy_account_runtimes"))}</span><input name="runtimes"></label><button class="btn primary" type="submit">${esc(t("agy_account_add"))}</button></form></div>`;
+  box.innerHTML = accounts.map((a,i) => `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-agents"/></svg><span>${esc(a.name)}</span><span class="aside">${esc(a.command)}</span></summary>${fields(a,i)}</details>`).join("")
+    + `<details class="settings-disclosure"><summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(t("agy_account_add"))}</summary><form class="fields" id="agy_account_new"><label><span>${esc(t("agy_account_name"))}</span><input name="name" required></label><label><span>${esc(t("agy_account_cli"))}</span><input name="command" value="agy" required></label><label><span>${esc(t("agy_account_note"))}</span><input name="note"></label><label><span>${esc(t("agy_account_runtimes"))}</span><input name="runtimes"></label><button class="btn primary" type="submit">${esc(t("agy_account_add"))}</button></form></details>`;
   const rows = () => [...box.querySelectorAll("form[data-agy-account]")].map(f => { const d=Object.fromEntries(new FormData(f)); return {...d,runtimes:d.runtimes.split(",").map(x=>x.trim()).filter(Boolean)}; });
   const saveRows = list => act("/api/antigravity/accounts", {accounts:list}, t("agy_accounts_saved"));
   box.querySelectorAll("form[data-agy-account]").forEach(f => f.onsubmit = e => { e.preventDefault(); saveRows(rows()); });

@@ -21,8 +21,7 @@
       "api_key_label": "service_key_eleven",
       "api_accounts": true,
       "cli_preference": true,
-      "cli_login_hint": "service_cli_login",
-      "cli": {"command": "elevenlabs", "version_args": ["--version"], "login_args": ["auth", "login"]},
+      "cli": {"command": "elevenlabs", "version_args": ["--version"]},
       "mcp_url": "https://api.elevenlabs.io/v1/mcp"
     },
     {
