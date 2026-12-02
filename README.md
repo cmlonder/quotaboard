@@ -196,7 +196,7 @@ The config lives in `~/.config/quotaboard/` (or wherever `QUOTABOARD_CONFIG` poi
 ```
 quotaboard.py         server, collectors, advice rules, actions
 quotaboard.html       the page (no build step, no external assets; EN and TR strings inside)
-provider-catalog.json provider names, capabilities, MCP endpoints, and manual tracking metadata
+provider-catalog.json provider methods, MCP endpoints, CLI probes/sign-in args, and manual tracking metadata
 PRODUCT.md            what the product is for, used by design tooling
 bin/quotaboard        launcher
 install.sh            puts the launcher on PATH

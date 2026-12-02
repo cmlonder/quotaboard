@@ -509,6 +509,11 @@ def provider_login_pending(provider):
 def start_provider_login(provider):
     definition = PROVIDERS_BY_ID.get(provider) or {}
     cli_config = definition.get("cli") or {}
+    if not cli_config:
+        local = next((c for c in service_config().get("local_clis", [])
+                      if isinstance(c, dict) and c.get("id") == provider and c.get("enabled", True)), None)
+        if local:
+            cli_config = {"command": local.get("command"), "login_args": local.get("login_args") or []}
     command = cli_config.get("command")
     arguments = cli_config.get("login_args")
     if not command or not isinstance(arguments, list) or not arguments:
@@ -553,16 +558,28 @@ def manual_service(name, label, unit, config):
 
 
 def src_local_clis():
-    """Discover catalog-listed local CLIs without returning environment variables or credentials."""
+    """Discover catalog and user-registered local CLIs without returning secrets."""
     out = []
-    for p in PROVIDER_CATALOG:
-        cli = p.get("cli") or {}
+    records = [(p["id"], p["name"], p.get("cli") or {}, False, True) for p in PROVIDER_CATALOG]
+    records.extend((c["id"], c["name"], {"command": c["command"], "version_args": c.get("version_args") or [],
+                                           "login_args": c.get("login_args") or []}, True, c.get("enabled", True))
+                   for c in service_config().get("local_clis", [])
+                   if isinstance(c, dict) and c.get("id") and c.get("name") and c.get("command"))
+    for ident, name, cli, custom, enabled in records:
         command = cli.get("command")
         if not command:
             continue
-        path = shutil.which(command)
-        row = {"provider": p["id"], "name": p["name"], "command": command,
-               "installed": bool(path), "path": path, "version": None, "version_error": None}
+        path = shutil.which(command) or (x(command) if os.path.isfile(x(command)) and os.access(x(command), os.X_OK) else None)
+        row = {"provider": ident, "name": name, "command": command, "custom": custom, "enabled": enabled,
+               "installed": bool(path), "path": path, "version": None, "version_error": None,
+               "version_args": cli.get("version_args") or [], "login_args": cli.get("login_args") or [],
+               "version_args_text": shlex.join(cli.get("version_args") or []),
+               "login_args_text": shlex.join(cli.get("login_args") or []),
+               "login_pending": provider_login_pending(ident)}
+        if not enabled:
+            row["version_error"] = "paused"
+            out.append(row)
+            continue
         if path:
             args = cli.get("version_args") or ["--version"]
             try:
@@ -2047,6 +2064,82 @@ def parse_local_command(value, label, *, required=True):
     return tokens
 
 
+def parse_cli_executable(value):
+    if not isinstance(value, str) or len(value) > 1000 or "\n" in value or "\r" in value:
+        raise ValueError("CLI executable must be a single-line command or path.")
+    try:
+        tokens = shlex.split(value)
+    except ValueError as e:
+        raise ValueError(f"CLI executable: {e}")
+    if len(tokens) != 1 or not tokens[0] or any(ord(c) < 32 for c in tokens[0]):
+        raise ValueError("Enter one CLI executable or path.")
+    return x(tokens[0])
+
+
+def parse_cli_args(value, label, *, required=False):
+    if not isinstance(value, str) or len(value) > 1200 or "\n" in value or "\r" in value:
+        raise ValueError(f"{label} must be a single argument line.")
+    try:
+        args = shlex.split(value)
+    except ValueError as e:
+        raise ValueError(f"{label}: {e}")
+    if required and not args:
+        raise ValueError(f"{label} is required.")
+    if any(any(ord(c) < 32 for c in arg) for arg in args):
+        raise ValueError(f"{label} contains an invalid character.")
+    return args
+
+
+def act_local_cli(body):
+    cfg = service_config()
+    entries = cfg.setdefault("local_clis", [])
+    ident = str(body.get("provider") or "")
+    if ident == "custom:add":
+        if len(entries) >= 20:
+            raise ValueError("You can register up to 20 local CLI tools.")
+        name = str(body.get("name") or "").strip()[:80]
+        command = parse_cli_executable(body.get("command"))
+        if not name:
+            raise ValueError("A display name is required.")
+        if any(str(c.get("name") or "").casefold() == name.casefold() for c in entries if isinstance(c, dict)):
+            raise ValueError("A local CLI with that name already exists.")
+        entry = {"id": "localcli-" + secrets.token_hex(6), "name": name, "command": command,
+                 "version_args": parse_cli_args(body.get("version_args", "--version"), "Version arguments"),
+                 "login_args": parse_cli_args(body.get("login_args", ""), "Sign-in arguments"), "enabled": True}
+        entries.append(entry)
+        save_service_config(cfg)
+        refresh("local_clis", src_local_clis)
+        return {"id": entry["id"], "message": "Local CLI registered. It will not read usage without a provider adapter."}
+    entry = next((c for c in entries if isinstance(c, dict) and c.get("id") == ident), None)
+    if not entry:
+        raise ValueError("Local CLI entry not found.")
+    if body.get("login"):
+        result = start_provider_login(ident)
+        refresh("local_clis", src_local_clis)
+        return result
+    if body.get("remove"):
+        cfg["local_clis"] = [c for c in entries if c.get("id") != ident]
+        save_service_config(cfg)
+        refresh("local_clis", src_local_clis)
+        return {"message": "Local CLI entry removed. The executable was left installed."}
+    if "enabled" in body:
+        entry["enabled"] = bool(body.get("enabled"))
+    if "name" in body:
+        name = str(body.get("name") or "").strip()[:80]
+        if not name:
+            raise ValueError("A display name is required.")
+        entry["name"] = name
+    if "command" in body:
+        entry["command"] = parse_cli_executable(body.get("command"))
+    if "version_args" in body:
+        entry["version_args"] = parse_cli_args(body.get("version_args"), "Version arguments")
+    if "login_args" in body:
+        entry["login_args"] = parse_cli_args(body.get("login_args"), "Sign-in arguments")
+    save_service_config(cfg)
+    refresh("local_clis", src_local_clis)
+    return {"message": "Local CLI settings saved."}
+
+
 SOURCE_LOCK = threading.Lock()
 
 
@@ -2181,7 +2274,8 @@ ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore":
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
            "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
-           "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools}
+           "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools,
+           "/api/local-cli": act_local_cli}
 
 
 class Handler(BaseHTTPRequestHandler):
