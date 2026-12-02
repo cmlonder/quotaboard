@@ -586,7 +586,16 @@ def src_local_clis():
                 result = subprocess.run([path, *args], capture_output=True, text=True, timeout=5,
                                         stdin=subprocess.DEVNULL)
                 version = (result.stdout or result.stderr).strip().splitlines()
-                row["version"] = version[0][:120] if version else None
+                version_text = version[0] if version else None
+                if version_text:
+                    try:
+                        envelope = json.loads(version_text)
+                        payload = envelope.get("data") if isinstance(envelope, dict) and envelope.get("status") == "success" else None
+                        if isinstance(payload, dict) and payload.get("usage"):
+                            version_text = str(payload["usage"])
+                    except (ValueError, AttributeError):
+                        pass
+                row["version"] = version_text[:120] if version_text else None
                 if result.returncode:
                     row["version_error"] = f"version command exited {result.returncode}"
             except Exception as e:
@@ -950,11 +959,60 @@ def src_services():
                                 error=hint, cli_available=cli_available, preference=pref,
                                 api_key_saved=api_key_saved, login_pending=login_pending))
 
+    # Community Suno CLI: read its account billing snapshot locally. QuotaBoard
+    # only invokes the read-only credits command; it never generates or edits songs.
+    suno_pref = (cfg.get("preferences") or {}).get("suno", "auto")
+    suno_cli = shutil.which("suno")
+    suno_login_pending = provider_login_pending("suno")
+    if suno_pref == "manual":
+        out.append(manual_service("suno", "Suno", "credits", cfg))
+    elif not suno_cli:
+        manual = manual_service("suno", "Suno", "credits", cfg)
+        if suno_pref == "auto" and manual.get("configured"):
+            out.append(manual)
+        else:
+            out.append(service_item("suno", service_display_name(cfg, "suno", "Suno"), "unavailable", kind="credits", unit="credits",
+                                    preference=suno_pref, cli_available=False))
+    else:
+        try:
+            envelope = json.loads(sh(["suno", "credits", "--json"], timeout=30))
+            if envelope.get("status") != "success" or not isinstance(envelope.get("data"), dict):
+                raise ValueError("Suno CLI returned an invalid credits response.")
+            d = envelope["data"]
+            limit, used = d.get("monthly_limit"), d.get("monthly_usage")
+            total_left = d.get("total_credits_left", d.get("credits"))
+            out.append(service_item("suno", service_display_name(cfg, "suno", "Suno"), "connected", kind="credits",
+                                    balance=total_left, remaining=max(0, limit - used) if isinstance(limit, int) and isinstance(used, int) and limit > 0 else None,
+                                    limit=limit if isinstance(limit, int) and limit > 0 else None,
+                                    used=used if isinstance(limit, int) and isinstance(used, int) and limit > 0 else None,
+                                    plan=(d.get("plan") or {}).get("name") if isinstance(d.get("plan"), dict) else d.get("plan"),
+                                    reset_at=d.get("renews_on"), unit="credits", currency="credits", method="cli",
+                                    cli_available=True, cli_logged=True, preference=suno_pref,
+                                    login_pending=suno_login_pending, at=now().isoformat(timespec="seconds")))
+        except Exception as e:
+            error_message = str(e)
+            try:
+                payload = json.loads(error_message)
+                err = payload.get("error") or {}
+                error_message = str(err.get("message") or error_message)
+                error_code = str(err.get("code") or "")
+            except (ValueError, AttributeError):
+                error_code = ""
+            needs_auth = error_code.startswith("auth_") or any(x in error_message.lower() for x in ("authentication required", "sign in", "unauthorized", "401"))
+            manual = manual_service("suno", "Suno", "credits", cfg)
+            if suno_pref == "auto" and manual.get("configured"):
+                out.append(manual)
+            else:
+                out.append(service_item("suno", service_display_name(cfg, "suno", "Suno"), "needs_auth" if needs_auth else "error",
+                                        kind="credits", unit="credits", error=None if needs_auth else error_message[:180],
+                                        preference=suno_pref, cli_available=True, cli_logged=not needs_auth,
+                                        login_pending=suno_login_pending, at=now().isoformat(timespec="seconds")))
+
     out.extend(src_provider_accounts(cfg))
 
     # Providers without a verified read adapter can still be tracked manually from the catalog.
     out.extend(manual_service(p["id"], p["name"], p.get("unit", "credits"), cfg)
-               for p in PROVIDER_CATALOG if p.get("manual_tracking"))
+               for p in PROVIDER_CATALOG if p.get("manual_tracking") and p["id"] != "suno")
     out.extend(custom_manual_services(cfg))
     record_service_history(out)
     return out
@@ -1140,6 +1198,20 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Provider display name saved."}
+    if name in PROVIDERS_BY_ID and PROVIDERS_BY_ID[name].get("cli_preference") and "preference" in body:
+        definition = PROVIDERS_BY_ID[name]
+        preference = str(body.get("preference") or "auto")
+        allowed = {"auto", "cli"}
+        if definition.get("api_key_label"):
+            allowed.add("api")
+        if definition.get("manual_tracking"):
+            allowed.add("manual")
+        if preference not in allowed:
+            raise ValueError("Choose one of the available local connection methods.")
+        cfg.setdefault("preferences", {})[name] = preference
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Provider source preference saved."}
     if name in PROVIDERS_BY_ID and body.get("login"):
         result = start_provider_login(name)
         refresh("services", src_services)
@@ -1196,14 +1268,6 @@ def act_service_integration(body):
             save_service_config(cfg)
             refresh("services", src_services)
             return {"message": "Provider display name saved."}
-        if definition.get("cli_preference") and "preference" in body:
-            preference = str(body.get("preference") or "auto")
-            if preference not in ("auto", "cli", "api"):
-                raise ValueError("Choose automatic, CLI, or API mode.")
-            cfg.setdefault("preferences", {})[name] = preference
-            save_service_config(cfg)
-            refresh("services", src_services)
-            return {"message": "Provider source preference saved."}
         if not definition.get("api_key_label"):
             raise ValueError("This provider does not support API credentials.")
         if body.get("disconnect"):

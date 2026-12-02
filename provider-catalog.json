@@ -44,9 +44,12 @@
       "name": "Suno",
       "kind": "credits",
       "unit": "credits",
-      "methods": ["manual", "mcp"],
+      "methods": ["cli", "manual", "mcp"],
       "editable_name": true,
       "manual_tracking": true,
+      "cli_preference": true,
+      "cli_note": "service_suno_cli_note",
+      "cli": {"command": "suno", "version_args": ["--version"], "login_args": ["auth", "--login"]},
       "mcp_hint": "service_mcp_auth",
       "mcp_url": "https://api.suno.com/mcp"
     },
