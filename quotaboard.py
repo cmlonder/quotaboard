@@ -63,10 +63,15 @@ def x(p):
     return os.path.expanduser(p) if isinstance(p, str) else p
 
 
-def load_config():
+def user_config_path():
     path = x(os.environ.get("QUOTABOARD_CONFIG") or os.path.join(CONFIG_DIR, "config.json"))
     if "--config" in sys.argv:
         path = x(sys.argv[sys.argv.index("--config") + 1])
+    return path
+
+
+def load_config():
+    path = user_config_path()
     try:
         cfg = json.load(open(path, encoding="utf-8"))
     except FileNotFoundError:
@@ -87,6 +92,18 @@ def load_config():
         m.setdefault("command", ["multica"])
         m.setdefault("days", 7)
     return cfg
+
+
+def save_user_config(cfg):
+    path = user_config_path()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
 
 
 CFG = load_config()
@@ -418,12 +435,27 @@ def service_item(name, label, status, **fields):
 
 def manual_service(name, label, unit, config):
     m = (config.get("manual") or {}).get(name) or {}
+    kind = "subscription" if name == "astro" else "credits"
     if not m:
-        return service_item(name, label, "manual", unit=unit, configured=False)
-    return service_item(name, label, "manual", unit=m.get("unit") or unit, configured=True,
+        return service_item(name, label, "manual", unit=unit, kind=kind, configured=False)
+    return service_item(name, label, "manual", unit=m.get("unit") or unit, kind=kind, configured=True,
                         remaining=m.get("remaining"), limit=m.get("limit"), used=m.get("used"),
                         reset_at=m.get("reset_at"), renewal=m.get("renewal"), plan=m.get("plan"),
                         cost=m.get("cost"), currency=m.get("currency") or "USD", at=m.get("at"))
+
+
+def custom_manual_services(config):
+    out = []
+    for entry in config.get("custom_manual", []):
+        if not isinstance(entry, dict) or not entry.get("id") or not entry.get("name"):
+            continue
+        configured = any(entry.get(k) not in (None, "") for k in ("remaining", "limit", "used", "reset_at", "renewal", "plan", "cost"))
+        out.append(service_item(entry["id"], entry["name"], "manual", configured=configured,
+                                kind=entry.get("kind", "credits"), unit=entry.get("unit", "credits"),
+                                remaining=entry.get("remaining"), limit=entry.get("limit"), used=entry.get("used"),
+                                reset_at=entry.get("reset_at"), renewal=entry.get("renewal"), plan=entry.get("plan"),
+                                cost=entry.get("cost"), currency=entry.get("currency") or "USD", at=entry.get("at")))
+    return out
 
 
 AGENT_MCP = {
@@ -453,8 +485,12 @@ def src_agent_mcp():
         except Exception:
             error = error or "Codex MCP config could not be parsed."
     managed_codex = (service_config().get("agent_mcp") or {}).get("codex") or {}
+    catalog = dict(AGENT_MCP)
+    for entry in service_config().get("custom_mcp", []):
+        if isinstance(entry, dict) and entry.get("id") and entry.get("name") and entry.get("url"):
+            catalog[entry["id"]] = (entry["name"], entry["url"])
     providers = []
-    for key, (name, url) in AGENT_MCP.items():
+    for key, (name, url) in catalog.items():
         cl = next((line for line in claude_lines if key in line), "")
         cx = codex_servers.get(key) or {}
         providers.append({"id": key, "name": name, "url": url,
@@ -486,7 +522,7 @@ def src_services():
                     return None
             activity = {"searches": usage_count(["tinyfish", "search", "usage"]),
                         "fetches": usage_count(["tinyfish", "fetch", "usage"]), "since": since}
-            out.append(service_item("tinyfish", "TinyFish", "connected", method="cli", balance=float(d.get("available_balance", 0)),
+            out.append(service_item("tinyfish", "TinyFish", "connected", kind="credits", method="cli", balance=float(d.get("available_balance", 0)),
                                     currency=d.get("currency") or "USD", at=d.get("as_of"),
                                     auto_reload=(d.get("auto_reload") or {}).get("state"), rates=d.get("rates", {}).get("meters", []),
                                     activity=activity))
@@ -540,7 +576,7 @@ def src_services():
             pass
         else:
             used, limit = d.get("character_count"), d.get("character_limit")
-            out.append(service_item("elevenlabs", "ElevenLabs", "connected", plan=d.get("tier"), used=used,
+            out.append(service_item("elevenlabs", "ElevenLabs", "connected", kind="usage", plan=d.get("tier"), used=used,
                                     limit=limit, remaining=max(0, limit - used) if isinstance(used, int) and isinstance(limit, int) else None,
                                     unit="characters", reset_at=datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat()
                                     if d.get("next_character_count_reset_unix") else None,
@@ -567,7 +603,7 @@ def src_services():
         try:
             account = json.loads(sh(["higgsfield", "account", "status", "--json"], timeout=20))
             balance = account.get("credits")
-            out.append(service_item("higgsfield", "Higgsfield", "connected", method="cli",
+            out.append(service_item("higgsfield", "Higgsfield", "connected", kind="credits", method="cli",
                                     balance=float(balance) if balance is not None else None,
                                     currency="credits", plan=account.get("subscription_plan_type"),
                                     cli_available=True, preference=pref, api_key_saved=api_key_saved,
@@ -609,7 +645,7 @@ def src_services():
                         break
                 gens = [r for r in rows if r.get("type") == "generation"]
                 used = sum(float(r.get("credits") or 0) for r in gens)
-                out.append(service_item("higgsfield", "Higgsfield", "connected", method="api", used=round(used, 2),
+                out.append(service_item("higgsfield", "Higgsfield", "connected", kind="usage", method="api", used=round(used, 2),
                                         count=len(gens), unit="credits / 30 d", period_start=d.get("starting_at"),
                                         has_more=bool(page), api_key_saved=api_key_saved, cli_available=cli_available,
                                         preference=pref, at=d.get("generated_at") or now().isoformat()))
@@ -634,15 +670,42 @@ def src_services():
     out.extend([manual_service("suno", "Suno", "credits", cfg),
                 manual_service("capcut", "CapCut", "credits", cfg),
                 manual_service("astro", "Astro ASO", "subscription", cfg)])
+    out.extend(custom_manual_services(cfg))
     return out
 
 
 def act_agent_mcp(body):
     provider = str(body.get("provider") or "")
     client = str(body.get("client") or "claude")
-    if provider not in AGENT_MCP:
+    cfg = service_config()
+    if provider == "custom:add":
+        label = str(body.get("name") or "").strip()[:80]
+        url = str(body.get("url") or "").strip()[:2048]
+        parsed = urllib.parse.urlsplit(url)
+        if not label or parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Enter a display name and an HTTPS MCP URL (or a local HTTP URL).")
+        if parsed.scheme == "http" and parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError("HTTP is allowed only for localhost MCP servers; use HTTPS for remote servers.")
+        ident = "custom-" + secrets.token_hex(6)
+        cfg.setdefault("custom_mcp", []).append({"id": ident, "name": label, "url": url})
+        save_service_config(cfg)
+        refresh("agent_mcp", src_agent_mcp)
+        return {"id": ident, "message": "Custom MCP server added to the catalog. Choose Claude Code or Codex to register it."}
+    custom = next((x for x in cfg.get("custom_mcp", []) if x.get("id") == provider), None) if provider.startswith("custom-") else None
+    if provider in AGENT_MCP:
+        name, url = provider, AGENT_MCP[provider][1]
+    elif custom:
+        name, url = provider, custom["url"]
+    else:
         raise ValueError("unknown MCP provider")
-    name, url = provider, AGENT_MCP[provider][1]
+    if custom and body.get("delete_catalog"):
+        managed = cfg.get("agent_mcp") or {}
+        if any((managed.get(client) or {}).get(name) for client in ("claude", "codex")):
+            raise ValueError("Remove this MCP from its agent clients before deleting the catalog entry.")
+        cfg["custom_mcp"] = [x for x in cfg.get("custom_mcp", []) if x.get("id") != provider]
+        save_service_config(cfg)
+        refresh("agent_mcp", src_agent_mcp)
+        return {"message": "Custom MCP server removed from the catalog."}
     if client == "codex":
         path = os.path.expanduser("~/.codex/config.toml")
         text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
@@ -706,6 +769,46 @@ def act_service_integration(body):
     name = str(body.get("provider") or "")
     cfg = service_config()
     creds = cfg.setdefault("credentials", {})
+    if name == "custom:add":
+        label = str(body.get("name") or "").strip()[:80]
+        kind = str(body.get("kind") or "credits")
+        if not label or kind not in ("credits", "usage", "subscription"):
+            raise ValueError("Enter a name and a supported category.")
+        entry = {"id": "custom-" + secrets.token_hex(6), "name": label, "kind": kind,
+                 "unit": str(body.get("unit") or "credits").strip()[:40] or "credits"}
+        cfg.setdefault("custom_manual", []).append(entry)
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Custom service added.", "id": entry["id"]}
+    if name.startswith("custom-"):
+        entries = cfg.setdefault("custom_manual", [])
+        entry = next((x for x in entries if x.get("id") == name), None)
+        if not entry:
+            raise ValueError("Custom service not found.")
+        if body.get("disconnect"):
+            cfg["custom_manual"] = [x for x in entries if x.get("id") != name]
+            save_service_config(cfg)
+            refresh("services", src_services)
+            return {"message": "Custom service removed."}
+        for field in ("remaining", "limit", "used", "cost"):
+            raw = body.get(field)
+            if raw in (None, ""):
+                entry.pop(field, None)
+            else:
+                value = float(raw)
+                if value < 0 or value > 1e12:
+                    raise ValueError(f"invalid {field}")
+                entry[field] = value
+        for field in ("name", "unit", "reset_at", "renewal", "plan", "currency"):
+            if field in body:
+                value = str(body.get(field) or "").strip()
+                if field == "name" and not value:
+                    raise ValueError("Name is required.")
+                entry[field] = value[:80]
+        entry["at"] = now().isoformat(timespec="seconds")
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Custom service saved."}
     if name in ("elevenlabs", "higgsfield"):
         if name in ("elevenlabs", "higgsfield") and "preference" in body:
             preference = str(body.get("preference") or "auto")
@@ -1627,6 +1730,34 @@ def act_claude_percentages(body):
     return {"message": "Saved. Type them in again when the app's numbers change; the page shows their age."}
 
 
+def act_antigravity_accounts(body):
+    raw = body.get("accounts")
+    if not isinstance(raw, list) or len(raw) > 20:
+        raise ValueError("Provide up to 20 Antigravity accounts.")
+    accounts, names = [], set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid account entry.")
+        name = str(item.get("name") or "").strip()[:60]
+        command = str(item.get("command") or "").strip()[:500]
+        if not name or not command or "\n" in command or "\r" in command:
+            raise ValueError("Each account needs a name and one executable path.")
+        if name.casefold() in names:
+            raise ValueError("Account names must be unique.")
+        names.add(name.casefold())
+        accounts.append({"name": name, "command": command, "note": str(item.get("note") or "").strip()[:180],
+                         "runtimes": [str(x)[:100] for x in item.get("runtimes", []) if str(x).strip()][:20]})
+    CFG["antigravity"] = accounts
+    save_user_config(CFG)
+    if accounts:
+        refresh("antigravity", src_antigravity)
+    else:
+        with LOCK:
+            DATA["antigravity"] = {}
+            DATA["sources"].pop("antigravity", None)
+    return {"message": "Antigravity accounts saved."}
+
+
 def fb_conf():
     fb = (CFG.get("multica") or {}).get("fallback") or {}
     if not fb.get("status_command"):
@@ -1705,7 +1836,8 @@ def act_fallback_chain(body):
 ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
-           "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp}
+           "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
+           "/api/antigravity/accounts": act_antigravity_accounts}
 
 
 class Handler(BaseHTTPRequestHandler):

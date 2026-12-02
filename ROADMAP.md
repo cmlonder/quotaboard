@@ -1,10 +1,34 @@
 # QuotaBoard ürün yol haritası
 
-**Amaç:** QuotaBoard'u yalnızca kişisel kota panosu olmaktan çıkarıp, farklı AI coding araçlarını kullanan geliştiricilerin günlük tercih edeceği güçlü bir kullanım ve agent operasyon aracına dönüştürmek.
+**Amaç:** QuotaBoard'u yerel AI çalışma ortamının kapasite ve bağlantı merkezine dönüştürmek: kullanıcının bağladığı hesapları, limitleri/kredileri, yerel CLI'ları ve agent araçlarını tek yerden yönetmek; günlük kullanımda neyin ne zaman kısıtlanacağını anlaşılır biçimde göstermek.
 
 **Öncelik tanımı:** P0 = rekabet edebilmek için yakın dönem; P1 = ürünü belirgin biçimde güçlendiren devam işleri; P2 = kapsam ve dağıtım genişletme. Sıra, kullanıcıya değer, mevcut altyapıya yakınlık ve rekabet etkisi birlikte düşünülerek verildi. Efor tahmini görecelidir: S / M / L.
 
-**Mevcut güçlü temel:** Yerel ve anahtarsız çalışma, Claude oturum harcaması, Codex/Antigravity/OpenRouter kotaları, Multica run-agent-issue eşleştirmesi, kota dolum tahminleri, kurallı öneriler, hatırlatmalar ve onaylı fallback/model işlemleri.
+**Mevcut güçlü temel:** Yerel çalışma, Claude oturum harcaması, Codex/Antigravity/OpenRouter kotaları, Multica run-agent-issue eşleştirmesi, tükenme tahminleri, kurallı öneriler, hatırlatmalar ve onaylı fallback/model işlemleri.
+
+## P0 — Bağlantı ve hesap temeli (provider sayısını artırmadan önce)
+
+**Ürün kararı:** QuotaBoard tek ekranda her şeyi sunar; fakat bütün ölçüleri tek bir “kota” veya takvimde birbirine karıştırmaz. Ana sayfa yalnızca kullanıcının etkinleştirdiği bağlantıları gösterir. Görünüm; **LLM plan kotaları**, **API/üretim kredileri**, **abonelikler** ve **agent araç erişimi** gruplarına ayrılır. Aynı tarihli ve güvenilir yenilenme/yenileme olayı takvimde ortak zaman ekseninde görülebilir; türü ve birimi her zaman açık kalır. MCP araç kaydı tek başına kota bağlantısı sayılmaz.
+
+**Hedef bağlantı modeli:** Provider, onun makinedeki kurulumu, her provider'a ait bir veya daha fazla bağlantı/hesap ve o bağlantının desteklediği yetenekler ayrı kayıtlardır. Bir bağlantı; kullanıcı görünen adı, sağlayıcının döndürdüğü gerçek hesap/workspace kimliği varsa o kimlik, erişim yöntemi, yetenekler, son başarılı okuma, sağlık ve veri kaynağını taşır. “Hesap 1” gibi kimliği belirsiz sıra adları yerine gerçek kimlik veya kullanıcının verdiği isim gösterilir.
+
+| Öncelik | Takip edilebilir iş | Kabul ölçütü |
+|---:|---|---|
+| 1 · P0 | [ ] **Provider ve yetenek kataloğu:** LLM kotası, API harcaması, üretim kredisi, abonelik takibi ve agent MCP aracı ayrı yetenekler olarak tanımlansın. Provider'ın CLI/API/OAuth/manual/MCP yolları ve her yolda okuyabildiği gerçek alanlar katalogdan gelsin. | Yeni bir sağlayıcı, ana sayfa kartlarına ve takvim koduna yeni hardcoded koşullar eklemeden kataloğa eklenebilsin. Desteklenmeyen veriler yok veya manuel olarak işaretlensin. |
+| 2 · P0 | [~] **Çoklu bağlantı ve hesap modeli:** Aynı provider için birden fazla hesap/workspace ekle, bağlantı adını değiştir, yeniden adlandır, devre dışı bırak ve kaldır. Kaynak hesabın sağladığı kimliği sakla; adlandırma kuralını kullanıcıya açıkla. Antigravity CLI kayıtları Ayarlar'dan yönetilebiliyor; diğer provider hesapları henüz genellenmedi. | Her bağlantının kimliği ve durumu birbirinden bağımsızdır; agent/runtime eşlemesi tek bir sabit hesap adına dayanmaz. |
+| 3 · P0 | [ ] **Bağlantı sihirbazı ve durum makinesi:** Kullanıcı katalogdan provider seçip CLI, API/OAuth veya manuel yöntemi bağlasın. Durumlar: destekleniyor, kurulu değil, kurulu/giriş gerekli, bağlı, yenileme gerekli, hata, devre dışı. | Bağlanmamış katalog öğeleri genel bakışta görünmez; Ayarlar'da neyin algılandığı ve kullanıcının hangi adımı atması gerektiği görünür. |
+| 4 · P0 | [ ] **CLI yaşam döngüsü yönetimi:** Desteklenen resmi CLI'ları algıla; sürümünü ve kurulum kaynağını göster; varsa güvenilir resmi kurulum yöntemiyle yükleme/güncelleme akışı sun. Giriş, CLI'ın kendi auth/OAuth akışında tamamlanır. | Her yerel değişiklikten önce sağlayıcı, komut/kaynak, kurulum konumu ve etki gösterilip onay alınır. Gizli `sudo`, token kopyalama veya kabuk dosyasını sessizce değiştirme yoktur. |
+| 5 · P0 | [ ] **Kaynak ve ölçüm sözleşmesi:** Her bağlantı ortak bir ölçüm şeması döndürsün: metrik türü/birimi, kullanılan/kalan/limit, dönem ve yenilenme, kaynak, okuma zamanı, güven düzeyi. | USD, kredi, karakter ve yüzde tek toplama eklenmez; tahmin, manuel ve sağlayıcıdan okunan değerler ayrılır. |
+| 6 · P0 | [ ] **Eski kurulumları içe alma:** Mevcut `config.json`, CLI kurulumları ve MCP kayıtlarını tarayıp önerilen bağlantılara dönüştür. Önizleme, adlandırma, eşleme ve atlama seçeneği sun; uygulama dışındaki MCP/CLI kayıtlarını silme. | Antigravity ve diğer mevcut ayarlar ilk açılışta kaybolmaz; kullanıcı içe aktarılan kaydı düzenleyebilir ve kaynağını görebilir. |
+| 7 · P0 | [~] **Overview bilgi mimarisi:** Yalnızca etkin bağlantıları göster; en yakın risk/yenilenme özetini üstte tut; aşağıda LLM planları, üretim/API kredileri ve abonelikleri ayrı gruplara koy. Her grup kendi ölçüsünü ve veri güvenini kullanır. | LLM kotaları ayrı; bağlı servis kartları birim türüne göre gruplanıyor. Bağlanmamış ElevenLabs/Higgsfield ve boş manuel kayıtlar genel bakışta görünmüyor. |
+| 8 · P0 | [ ] **Takvim için kapsama kuralı:** Reset/yenilenme zamanı gerçek veya kullanıcı tarafından girilmişse takvim olayı üret. LLM planları, kredi yenilenmeleri ve abonelik yenilemeleri filtrelenebilir katmanlar olsun; geçmiş tüketim tonu yalnızca anlamlı olan ölçüye bağlı kalsın. | Olay üzerinde provider, hesap, ölçüm türü, kaynak/güven ve saat görünür; yenilenme verisi olmayan servis takvimde varmış gibi gösterilmez. |
+| 9 · P0 | [ ] **Bağlantı sağlığı ve düzeltme akışları:** Entegrasyonlar sayfası her bağlantının son okumasını, veri yaşını, hatasını ve tekrar giriş/yenileme adımını göstersin. Bağlantı kaldırma, ölçümü silme ve agent araç erişimini kaldırma ayrı eylemler olsun. | API/CLI/MCP bağlantısı birbirini bozmaz; hata yalnızca o bağlantıyı etkiler ve kullanıcı güvenli kurtarma adımını görür. |
+
+**Örnek: Antigravity adı.** Bugünkü kodda `antigravity[].name` yerel config'ten gelir ve kart/takvim adı olarak kullanılır; örnek config'te `work` ve `personal` kullanıcı tarafından yazılır, config yoksa otomatik ad `agy` olur. Bu ad sağlayıcı hesabından doğrulanmış kimlik değildir. Yeni modelde CLI'ın döndürdüğü hesap/workspace kimliği mevcutsa içeri alınır, kullanıcının görünen adı düzenlenebilir ve bu iki bilgi UI'da ayrılır.
+
+**Overview ve takvim yaklaşımı:** Amaç tek pencereden yönetimdir, tek tip veri görünümü değildir. Takvim iyi bir “ne zaman reset/yenilenme var?” görünümüyse korunur; LLM plan kotaları varsayılan katman, zaman bilgisi olan kredi/abonelik resetleri seçilebilir katman olur. Sadece araç olarak kullanılan Suno/CapCut MCP'leri, kota veya yenilenme verisi yoksa takvime eklenmez. Ana sayfadaki servis kartı “bilinen provider”ı değil, etkin bağlantıyı temsil eder.
+
+**Aşamalandırma:** Önce veri modeli, içe alma ve bağlantı kataloğu; ardından genel bakış/takvim gruplaması; sonra CLI kurulum ve bağlantı sihirbazı. Bundan sonra yeni provider eklemek katalog + adapter işi olur. Gerçek sağlayıcı verisi bulunmayan alanlar manuel giriş ve açık kaynak etiketiyle kalır.
 
 ## P0 — Kullandığım servisler ve krediler (yeni öncelik)
 
@@ -14,7 +38,7 @@
 
 | Sıra | Takip edilebilir iş | Kabul ölçütü | Efor |
 |---:|---|---|:---:|
-| 1 | [~] **Entegrasyon envanteri ve bağlantı durumu:** Settings’te servisleri, bağlantı sağlığını ve son güncelleme zamanını göster; Claude Code ve Codex ajan istemcilerinin MCP yapılandırmasını ayrı yönet. Hesap/workspace kimliği sonraki iyileştirme. | Bağlantı, veri kaynağı ve son okuma durumu görünür; Codex config’te mevcut kullanıcı kayıtları korunur. | M |
+| 1 | [~] **İlk entegrasyon envanteri:** Settings’te mevcut provider durumları, son okuma ve Claude Code/Codex MCP kayıtları görünür. Bu sabit provider listesi, bağlantı kataloğu ve çoklu hesap temeli tamamlandıkça taşınacak. | Mevcut kullanıcı kayıtları korunur; hesap kimliği, görünen ad ve bağlantı yöntemi yeni modelde bağımsız düzenlenebilir alanlardır. | M |
 | 2 | [~] **Servis başına veri/işlem keşfi:** Resmî erişim yolları ve erişilemeyen veriler kayda alındı; yetenek matrisi ve desteklenen yönetim işlemleri ayrıca tamamlanacak. | API’nin sunmadığı veri tahmin edilmez; desteklenmeyen özellik açıkça “yok/manuel” işaretlenir. Gizli endpoint kullanılmaz. | S |
 | 3 | [~] **TinyFish:** Yerel CLI ile wallet bakiyesi, fiyatlandırma ve son 30 günlük Search/Fetch adetleri okunuyor; MCP ajan bağlantısı mevcut/eklenebilir. | Bakiyenin ve kullanımın okuma zamanı görünür; satın alma/yenileme işlemi yapılmaz. | M |
 | 4 | [~] **Astro ASO:** yerel uygulama MCP’si Claude Code ve Codex ajanlarına Ayarlar’dan eklenebiliyor; plan ve yenileme/maliyet bilgisi elle izleniyor. | MCP yalnızca ajanlara bağlanır; abonelik alanları manuel olarak işaretlenir. | M |
@@ -22,19 +46,32 @@
 | 6 | [~] **ElevenLabs:** Resmî CLI Keychain/OAuth oturumu önceliklidir, ayardan CLI/API seçilebilir; salt okunur API yedek kaynaktır. Hosted MCP Claude Code/Codex ajanlarına eklenebilir. | CLI/API kaynağı ve plan, karakter kullanımı/limiti, yenilenme zamanı görünür; anahtar yerel kullanıcı dosyasında saklanır. | M |
 | 7 | [~] **Suno:** resmî hosted MCP Claude Code ve Codex ajanlarına Ayarlar’dan eklenebiliyor; kredi/limit ve yenilenme bilgisi elle izleniyor. | MCP kaydı ve oturum durumu takip edilir; MCP’nin ajan üretim araçları QuotaBoard kota verisiyle karıştırılmaz. | M |
 | 8 | [~] **CapCut (ücretsiz kullanım):** kredi/limit elle izlenebiliyor; desteklenen yerel CLI/MCP bakiye yolu bulunamadı. | Ücretsiz kullanım dahil güncel bakiye manuel girilir ve kaynak türü görünür. | S/M |
-| 9 | [ ] **Diğer servisleri ekleme akışı:** Kullanıcı özel servis adı, hesap, dönemsel limit/kredi ve yenileme bilgisini manuel ekleyebilsin; yeni provider adaptörü sonradan bağlanabilsin. | Bilinmeyen veya henüz entegre edilmemiş servisler de envanterde takip edilebilir; kullanıcı bunları yanlışlıkla gerçek API verisi sanmaz. | M |
+| 9 | [~] **Diğer servisleri ekleme akışı:** Kullanıcı özel servis adı, kategori, birim ve dönemsel limit/kredi bilgisini manuel ekleyebilsin; yeni provider adaptörü sonradan bağlanabilsin. | Özel servisler yerelde kaydedilir ve yalnızca ölçüm girilince genel bakışta görünür; veri manuel olarak işaretlenir. | M |
 | 10 | [ ] **Ortak kredi ve kullanım geçmişi:** abonelik limiti, API bakiyesi, üretim kredisi ve para cinsinden harcamayı ayrı kategorilerde göster; değişimleri yerel geçmişe kaydet. | Farklı birimler tek toplamda toplanmaz; günlük/haftalık geçmiş ve veri kaynağı görülebilir. | M |
 | 11 | [ ] **Yönetim eylemleri ve güvenlik:** Yalnızca entegrasyonun açıkça desteklediği işlemleri (ör. bağlantıyı yenileme veya plan/bütçe ayarına gitme) ekle; satın alma, kredi yükleme, iptal veya üretim başlatma gibi maliyetli eylemler için ayrı onay iste. | QuotaBoard hiçbir harcama veya üretim eylemini sessizce çalıştırmaz; eylem sonucu yerel işlem geçmişinde görünür. | M |
 
 **Sıralama notu:** Önce envanter ve resmi veri erişimi doğrulansın; sonra servis adaptörleri sırayla eklensin. QuotaBoard’un “kota” modelini her ürüne zorla uygulama: bazı servisler kredi, karakter, üretim adedi veya dönemsel bütçe kullanır.
+
+### Yerel bağlantı durumu — 2 Aralık 2026
+
+| Sağlayıcı | QuotaBoard'daki durum | Kalan adım |
+|---|---|---|
+| TinyFish | CLI cüzdanı ve son 30 günlük Search/Fetch ölçümleri bağlı; Claude Code MCP oturumu bağlı. Codex MCP kaydı yerel ayarlara yazıldı. | Codex'i yeniden başlatıp MCP'yi yükle. |
+| ElevenLabs | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. CLI OAuth girişi başlatıldı. | Açık tarayıcıdaki OAuth iznini tamamla; gerekirse agent uygulamalarını yeniden başlat. |
+| Higgsfield | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. CLI OAuth girişi başlatıldı. | Tarayıcıda giriş/izin ver, ardından çalışma alanı seç; Codex'i yeniden başlat. |
+| Suno | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi; kredi ve yenilenme elle izlenebilir. | Claude Code'da `/mcp` ile, Codex'te uygulamayı yeniden başlatıp sağlayıcı OAuth'unu tamamla. |
+| Astro ASO | Yerel MCP `127.0.0.1:8089` üzerinde çalışmıyor; abonelik elle izlenebilir. | MCP servisini başlat/kur, sonra Ayarlar > Ajan araçları'ndan ekle. |
+| CapCut | Bağlantı/kredi bilgisi elle izlenebilir; ücretsiz kullanım da desteklenir. | — |
+
+Bu tablo bir MCP kaydını doğrulanmış oturum gibi göstermez. “Kayıtlı” istemci ayar dosyasına yazıldığı, “bağlı” ise istemcinin gerçekten oturum açtığı anlamına gelir. OAuth girişleri bu çalışma sırasında başlatılmış olsa da tarayıcıdaki kullanıcı onayı gerektirir.
 
 ## P0 — Temel rekabet ve günlük kullanım
 
 | # | Öneri | Değer / rakip sinyali | Efor |
 |---:|---|---|:---:|
 | 1 | **Sağlayıcı kapsamını büyüt:** GitHub Copilot, Cursor, Gemini CLI, Kiro ve OpenCode kullanım/kota entegrasyonlarını ekle. Her sağlayıcıda hangi ölçümlerin gerçek, tahmini veya desteklenmiyor olduğunu belirt. | OpenUsage, Quota ve Agent Optics çoklu sağlayıcı genişliğini temel vaat yapıyor. Yeni kullanıcı için ilk karşılaştırma noktası bu. | L |
-| 2 | **Sağlayıcı adaptör sistemi kur:** Her entegrasyonu ortak bir provider arayüzü ve veri şemasıyla ekle; kota penceresi, reset, hesap, kullanım kaynağı ve güven düzeyi standart olsun. | Yeni provider ekleme maliyetini düşürür; rakiplerdeki hızlı entegrasyon genişlemesine yetişmeyi sağlar. | M |
-| 3 | **Çoklu hesabı birinci sınıf özellik yap:** Aynı provider’ın hesaplarını ayrı ayrı göster, isimlendir, sabitle ve her agent/runtime ile ilişkilendir. | Quota, Agent Tank ve Agent Optics birden çok hesap görünümünü öne çıkarıyor. QuotaBoard’da Antigravity çoklu hesap var; bunu tüm sağlayıcılara genelle. | M |
+| 2 | **Provider adaptörlerini ortak sözleşmeye taşı:** Genel bağlantı/veri modeli hazır olduktan sonra her entegrasyonu ortak arayüzle ekle; provider'a özel kod sadece o provider'ın desteklediği veriyi okur. | Yeni provider eklemek ana sayfa ve takvim için yeni özel durum gerektirmez. | M |
+| 3 | **Çoklu hesabı tüm provider'lara uygula:** Bağlantı temeli üzerinden aynı provider'ın hesaplarını göster, kullanıcıya adlandır, sabitle ve agent/runtime ile ilişkilendir. | Hesap adı gerçek kimlikten ayrıdır; Antigravity'ye özgü bir istisna olarak kalmaz. | M |
 | 4 | **“Şimdi hangi hesabı/provider’ı kullanayım?” önerisi:** Kalan kota, reset zamanı, burn rate, agent uyumluluğu ve kullanıcının fallback zincirine göre en iyi hedefi sırala. Önerinin nedenini göster. | Agent Optics ve Quota hesap seçimini kolaylaştırıyor; QuotaBoard’un mevcut fallback ve tahmin özellikleri bunu daha bağlama duyarlı yapabilir. | M |
 | 5 | **Gerçek kota okumasını genişlet:** Claude Code status-line entegrasyonuyla gerçek 5 saat/hafta yüzdelerini yakala; desteklenen her provider’da resmi CLI/API/yerel kaynaktan oku, tahmini değerleri ayrıca etiketle. | Kota doğruluğu ana güven unsuru. Quota Desk status-line yakalaması kullanıyor; resmi kaynaklar tahmin ihtiyacını azaltıyor. | M |
 | 6 | **Sayfa kapalıyken çalışan hatırlatma servisi:** macOS’ta launchd, Linux’ta systemd user service, Windows’ta Task Scheduler kurulumu; hatırlatmalar tarayıcı sekmesinden bağımsız çalışsın. | Quota/OpenUsage tray ve daemon yaklaşımlarıyla daha sürekli görünürlük sağlıyor. Mevcut hatırlatmalar sunucu çalışırken etkin. | M |
@@ -73,11 +110,11 @@
 
 ## Önerilen uygulama sırası
 
-1. **İlk rekabet sürümü:** #2 adaptör temeli, #3 çoklu hesap, #5 gerçek kota kaynağı ve #9 sağlık merkezi.
-2. **Kullanım kapsamı:** #1 provider genişliği ve #12 yerel oturum analizi. Provider’ları kullanım değeri ve erişilebilir veri kaynağına göre sırayla ekle.
-3. **Günlük vazgeçilmezlik:** #6 arka plan bildirimleri, #10 uyarılar, #11 kompakt görünüm, #8 dışa aktarma.
-4. **Farklılaşma:** #4 en iyi hesap önerisi, #14 issue başına verim ve #15–16 fallback karar kalitesi.
-5. **Genişleme:** #20–21 CLI/API, #24 statusline, ardından P2 masaüstü ve takım senaryoları.
+1. **Temel:** P0 bağlantı sözleşmesi, çoklu hesap kimliği ve mevcut ayarları içe aktarma. Önce `Account 1` gibi adların kökenini ve kullanıcıya etkisini çöz.
+2. **Günlük UX:** yalnızca bağlanmış/etkin kaynakları göster; genel bakışta LLM kotaları, üretim/API kredileri ve abonelikleri ayır; takvimi ölçü türü ve reset kaynağına göre filtrele.
+3. **Bağlama ve sağlık:** provider kataloğu, CLI kurulum/oturum durumları, API/OAuth ve MCP yeteneklerini ayrı bağlama akışları olarak tamamla. Her bağlantı için hata ve kurtarma adımı ekle.
+4. **Provider kapsamı:** GitHub Copilot, Cursor, Gemini CLI, Kiro ve OpenCode gibi kaynakları ortak adapter sözleşmesi hazır olduktan sonra, doğrulanmış veri erişimine göre sırala.
+5. **Sonraki değer:** arka plan bildirimleri, uyarılar, dışa aktarma, oturum analizi, maliyet/görev raporları ve ancak ihtiyaç doğrulanırsa takım/çok makine modu.
 
 ## Ürün ilkeleri ve başarı ölçütleri
 
