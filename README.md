@@ -32,6 +32,8 @@ The other sections go one level deeper:
 - **Agents**: Models (change model and thinking level) and Multica runs.
 - **Settings**: theme and language, the Claude app percentages, stop switches, the state of every data source, and the keyboard keys.
 
+Settings also manage provider API accounts, Claude Code/Codex MCP registrations, local provider CLIs, custom CLI commands, and manually tracked services. A generic read-only API connector can poll a JSON endpoint using a configured header and field paths; it checks on save and every 15 minutes. Provider-specific quota readers remain the most accurate option when available.
+
 **Reminders for unused quota.** When a quota still has room left and its reset is near, a macOS notification appears, even with the page closed.
 - By default it fires 3 days, 1 day, 6 hours and 1 hour before the reset, when at least 25% is unused.
 - It covers weekly and monthly windows: Codex, Antigravity, and Claude's weekly limit once its numbers are typed in. 5-hour and daily windows are off by default.

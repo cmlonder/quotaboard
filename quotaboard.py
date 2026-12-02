@@ -609,6 +609,90 @@ def custom_manual_services(config):
     return out
 
 
+def json_path_value(data, path):
+    """Read a dot path (data.balance) or JSON Pointer (/data/balance), without evaluation."""
+    if not path:
+        return None
+    if path.startswith("/"):
+        parts = [p.replace("~1", "/").replace("~0", "~") for p in path[1:].split("/")]
+    else:
+        parts = path.split(".")
+    current = data
+    for part in parts:
+        try:
+            current = current[int(part)] if isinstance(current, list) else current[part]
+        except (KeyError, IndexError, TypeError, ValueError):
+            return None
+    return current
+
+
+def custom_api_services(config):
+    out = []
+    for entry in config.get("api_connectors", []):
+        if not isinstance(entry, dict) or not entry.get("id") or not entry.get("name"):
+            continue
+        ident, name = str(entry["id"]), str(entry["name"])
+        if not entry.get("enabled", True):
+            out.append(service_item(ident, name, "manual", configured=False, api_connector=True,
+                                    disabled=True, kind=entry.get("kind", "credits"), unit=entry.get("unit", "credits")))
+            continue
+        fields = {"kind": entry.get("kind", "credits"), "unit": entry.get("unit", "credits"),
+                  "currency": entry.get("currency") or "USD", "method": "api", "api_connector": True}
+        try:
+            url = str(entry.get("endpoint") or "")
+            headers = {"Accept": "application/json", "User-Agent": "QuotaBoard/1.0"}
+            key = str(entry.get("key") or "")
+            if key:
+                header_name = entry.get("header_name") or "Authorization"
+                prefix = str(entry.get("header_prefix") or "").strip()
+                headers[header_name] = f"{prefix} {key}".strip()
+            request = urllib.request.Request(url, headers=headers, method="GET")
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                    return None
+            opener = urllib.request.build_opener(NoRedirect)
+            with opener.open(request, timeout=15) as response:
+                raw = response.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise ValueError("API response exceeds 1 MB.")
+            data = json.loads(raw)
+            mapping = entry.get("mapping") or {}
+            for field in ("balance", "remaining", "limit", "used", "cost"):
+                value = json_path_value(data, mapping.get(field, ""))
+                if value is not None:
+                    if isinstance(value, bool):
+                        raise ValueError(f"Mapped {field} must be numeric.")
+                    number = float(value)
+                    if not (number >= 0 and number <= 1e15):
+                        raise ValueError(f"Mapped {field} is outside the supported range.")
+                    fields[field] = number
+            for field in ("reset_at", "renewal", "plan"):
+                value = json_path_value(data, mapping.get(field, ""))
+                if value is not None:
+                    if field == "plan":
+                        fields[field] = str(value)[:120]
+                    elif isinstance(value, (int, float)):
+                        fields[field] = datetime.fromtimestamp(value / 1000 if value > 10_000_000_000 else value, timezone.utc).isoformat()
+                    else:
+                        fields[field] = str(value)[:120]
+            if fields.get("remaining") is None and fields.get("limit") is not None and fields.get("used") is not None:
+                fields["remaining"] = max(0, fields["limit"] - fields["used"])
+            if not any(fields.get(k) is not None for k in ("balance", "remaining", "limit", "used", "cost", "reset_at", "renewal", "plan")):
+                raise ValueError("None of the configured JSON paths returned a value.")
+            fields.update(status="connected", at=now().isoformat(timespec="seconds"))
+        except Exception as e:
+            code = getattr(e, "code", None)
+            fields.update(status="error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
+                          at=now().isoformat(timespec="seconds"))
+        status = fields.pop("status")
+        out.append(service_item(ident, name, status, **fields))
+    return out
+
+
+def src_api_connectors():
+    return custom_api_services(service_config())
+
+
 AGENT_MCP = {p["id"]: (p["name"], p["mcp_url"]) for p in PROVIDER_CATALOG if p.get("mcp_url")}
 
 
@@ -1490,7 +1574,7 @@ def src_stop_files():
 
 
 SOURCES = [("blocks", src_blocks, 60), ("scan", src_scan, 60), ("daily", src_daily, 180), ("quotas", src_quotas, 300),
-           ("services", src_services, 300), ("local_clis", src_local_clis, 900),
+           ("services", src_services, 300), ("api_connectors", src_api_connectors, 900), ("local_clis", src_local_clis, 900),
            ("agent_mcp", src_agent_mcp, 300),
            ("catalog", src_catalog, 6 * 3600),
            ("stop_files", src_stop_files, 30), ("reminders", src_reminders, 300)]
@@ -1585,6 +1669,7 @@ def view():
     with LOCK:
         D = dict(DATA)
         sources = json.loads(json.dumps(DATA["sources"]))
+    service_rows = (D.get("services") or []) + (D.get("api_connectors") or [])
     t_now = now()
     today = local(t_now).date().isoformat()
     daily = (D.get("daily") or {}).get("daily", [])
@@ -1709,11 +1794,17 @@ def view():
            "by_kind": {k: {f: round(v, 2) if isinstance(v, float) else v for f, v in d.items()} for k, d in by_kind.items()},
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
-           "quotas": D.get("quotas") or {}, "services": D.get("services") or [],
+           "quotas": D.get("quotas") or {}, "services": service_rows,
            "provider_catalog": PROVIDER_CATALOG, "local_clis": D.get("local_clis") or [],
            "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
                                   "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
                                  for a in service_config().get("provider_accounts", []) if isinstance(a, dict)],
+           "custom_apis": [{"id": a.get("id"), "name": a.get("name"), "endpoint": a.get("endpoint"),
+                            "kind": a.get("kind"), "unit": a.get("unit"), "currency": a.get("currency"),
+                            "header_name": a.get("header_name"), "header_prefix": a.get("header_prefix"),
+                            "mapping": a.get("mapping") or {}, "enabled": a.get("enabled", True),
+                            "credential_saved": bool(a.get("key"))}
+                           for a in service_config().get("api_connectors", []) if isinstance(a, dict)],
            "local_tools": local_tools_view(),
            "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
            "runtimes": {rt["name"]: {"provider": rt["provider"], "agents": runtime_agents.get(rt["name"], [])}
@@ -2140,6 +2231,102 @@ def act_local_cli(body):
     return {"message": "Local CLI settings saved."}
 
 
+def validate_api_endpoint(value):
+    url = str(value or "").strip()
+    if not url or len(url) > 2048 or any(ord(c) < 32 for c in url):
+        raise ValueError("Enter an API endpoint URL.")
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("Use an HTTPS URL (HTTP is allowed only for localhost); do not include credentials or fragments.")
+    if parsed.scheme == "http" and parsed.hostname.lower() not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("HTTP is allowed only for localhost API endpoints.")
+    sensitive = {"key", "api_key", "token", "access_token", "secret", "authorization", "auth"}
+    if any(k.lower() in sensitive for k, _ in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)):
+        raise ValueError("Put API credentials in the header field, not in the URL query.")
+    return url
+
+
+def api_connector_values(body, existing=None):
+    existing = existing or {}
+    name = str(body.get("name") or existing.get("name") or "").strip()[:80]
+    if not name:
+        raise ValueError("API connection name is required.")
+    endpoint = validate_api_endpoint(body.get("endpoint", existing.get("endpoint")))
+    kind = str(body.get("kind", existing.get("kind", "credits")))
+    if kind not in ("credits", "usage", "subscription"):
+        raise ValueError("Choose a supported data category.")
+    unit = str(body.get("unit", existing.get("unit", "credits")) or "credits").strip()[:40]
+    currency = str(body.get("currency", existing.get("currency", "USD")) or "USD").strip()[:8]
+    header_name = str(body.get("header_name", existing.get("header_name", "Authorization")) or "").strip()[:80]
+    if header_name and (not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", header_name) or
+                        header_name.lower() in {"host", "content-length", "connection", "transfer-encoding"}):
+        raise ValueError("Enter a valid non-hop-by-hop HTTP header name.")
+    header_prefix = str(body.get("header_prefix", existing.get("header_prefix", "Bearer")) or "").strip()[:40]
+    if any(ord(c) < 32 for c in header_prefix):
+        raise ValueError("Header prefix contains an invalid character.")
+    mapping = dict(existing.get("mapping") or {})
+    if "mapping" in body and isinstance(body["mapping"], dict):
+        mapping = body["mapping"]
+    else:
+        for field in ("balance", "remaining", "limit", "used", "cost", "reset_at", "renewal", "plan"):
+            if field in body:
+                mapping[field] = body[field]
+    clean_mapping = {}
+    for field in ("balance", "remaining", "limit", "used", "cost", "reset_at", "renewal", "plan"):
+        path = str(mapping.get(field) or "").strip()[:250]
+        if "\n" in path or "\r" in path or any(ord(c) < 32 for c in path):
+            raise ValueError(f"Invalid JSON path for {field}.")
+        clean_mapping[field] = path
+    if not any(clean_mapping.get(f) for f in ("balance", "remaining", "limit", "used", "cost")):
+        raise ValueError("Map at least one amount field: balance, remaining, limit, used, or cost.")
+    key = str(body.get("key") or "").strip()
+    if len(key) > 8192:
+        raise ValueError("API credential is too long.")
+    if any(ord(c) < 32 for c in key):
+        raise ValueError("API credential contains an invalid character.")
+    if body.get("clear_key"):
+        key = ""
+    elif not key:
+        key = str(existing.get("key") or "")
+    if key and not header_name:
+        raise ValueError("Set an HTTP header name to send the API key securely.")
+    return {"name": name, "endpoint": endpoint, "kind": kind, "unit": unit, "currency": currency,
+            "header_name": header_name, "header_prefix": header_prefix, "mapping": clean_mapping, "key": key}
+
+
+def act_custom_api(body):
+    cfg = service_config()
+    entries = cfg.setdefault("api_connectors", [])
+    ident = str(body.get("id") or "")
+    if body.get("remove"):
+        if not any(isinstance(c, dict) and c.get("id") == ident for c in entries):
+            raise ValueError("API connection not found.")
+        cfg["api_connectors"] = [c for c in entries if c.get("id") != ident]
+        save_service_config(cfg)
+        refresh("api_connectors", src_api_connectors)
+        return {"message": "API connection and saved credential removed."}
+    existing = next((c for c in entries if isinstance(c, dict) and c.get("id") == ident), None) if ident else None
+    if ident and not existing:
+        raise ValueError("API connection not found.")
+    if "enabled" in body and existing and len(body) == 2:
+        existing["enabled"] = bool(body.get("enabled"))
+        save_service_config(cfg)
+        refresh("api_connectors", src_api_connectors)
+        return {"message": "API connection state saved."}
+    if len(entries) >= 30 and not existing:
+        raise ValueError("You can add up to 30 generic API connections.")
+    values = api_connector_values(body, existing)
+    if existing:
+        existing.update(values)
+    else:
+        values.update(id="api-" + secrets.token_hex(6), enabled=True)
+        entries.append(values)
+        ident = values["id"]
+    save_service_config(cfg)
+    refresh("api_connectors", src_api_connectors)
+    return {"id": ident, "message": "Read-only API connection saved and checked."}
+
+
 SOURCE_LOCK = threading.Lock()
 
 
@@ -2275,7 +2462,7 @@ ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore":
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
            "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
            "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools,
-           "/api/local-cli": act_local_cli}
+           "/api/local-cli": act_local_cli, "/api/custom-api": act_custom_api}
 
 
 class Handler(BaseHTTPRequestHandler):
