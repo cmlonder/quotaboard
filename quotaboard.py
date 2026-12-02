@@ -57,10 +57,52 @@ ACTIVE = ("queued", "dispatched", "running")
 
 LOCK = threading.Lock()
 DATA = {"sources": {}}  # source name -> payload; "sources" -> source name -> {ok, at, error}
+LOGIN_LOCK = threading.Lock()
+LOGIN_PROCESSES = {}
 
 
 def x(p):
     return os.path.expanduser(p) if isinstance(p, str) else p
+
+
+def bootstrap_user_path():
+    """Include the interactive user's CLI locations when launched by a GUI/launch agent."""
+    shell = os.environ.get("SHELL") or ("/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/sh")
+    if not os.path.isfile(shell):
+        return
+    try:
+        result = subprocess.run([shell, "-lc", "printf '\\n__QUOTABOARD_PATH__%s\\n' \"$PATH\""],
+                                capture_output=True, text=True, timeout=6, stdin=subprocess.DEVNULL)
+        marker = next((line[len("__QUOTABOARD_PATH__"):].strip() for line in result.stdout.splitlines()
+                       if line.startswith("__QUOTABOARD_PATH__")), "")
+    except Exception:
+        marker = ""
+    home = os.path.expanduser("~")
+    extra = [os.path.join(home, p) for p in (".local/bin", ".cargo/bin", "go/bin", ".npm-global/bin", ".asdf/shims")]
+    nvm = os.environ.get("NVM_DIR") or os.path.join(home, ".nvm")
+    alias = os.path.join(nvm, "alias", "default")
+    try:
+        version = open(alias, encoding="utf-8").read().strip()
+    except OSError:
+        version = ""
+    versions = os.path.join(nvm, "versions", "node")
+    version_bin = os.path.join(versions, version, "bin") if version and not any(c in version for c in "*?[]") else ""
+    if version_bin and os.path.isdir(version_bin):
+        extra.append(version_bin)
+    else:
+        try:
+            latest = max((os.path.join(versions, v) for v in os.listdir(versions)
+                          if os.path.isdir(os.path.join(versions, v))), key=os.path.getmtime)
+            extra.append(os.path.join(latest, "bin"))
+        except (OSError, ValueError):
+            pass
+    merged = []
+    for directory in (marker + os.pathsep + os.pathsep.join(extra) + os.pathsep + os.environ.get("PATH", "")).split(os.pathsep):
+        directory = directory.strip()
+        if directory and directory not in merged:
+            merged.append(directory)
+    if merged:
+        os.environ["PATH"] = os.pathsep.join(merged)
 
 
 def user_config_path():
@@ -106,6 +148,7 @@ def save_user_config(cfg):
     os.chmod(path, 0o600)
 
 
+bootstrap_user_path()
 CFG = load_config()
 PROJECTS = x(CFG["claude_projects"])
 MANUAL = os.path.join(CONFIG_DIR, "claude-percentages.json")
@@ -429,6 +472,32 @@ def service_key(name, env):
     return service_config().get("credentials", {}).get(name) or os.environ.get(env) or ""
 
 
+def provider_login_pending(provider):
+    with LOGIN_LOCK:
+        process = LOGIN_PROCESSES.get(provider)
+        return bool(process and process.poll() is None)
+
+
+def start_provider_login(provider):
+    commands = {"elevenlabs": "elevenlabs", "higgsfield": "higgsfield"}
+    command = commands.get(provider)
+    cli = shutil.which(command) if command else None
+    if not cli:
+        raise RuntimeError(f"{provider} CLI is not installed or not on PATH.")
+    with LOGIN_LOCK:
+        process = LOGIN_PROCESSES.get(provider)
+        if process and process.poll() is None:
+            return {"message": "Sign-in is already waiting in your browser.", "pending": True}
+        process = subprocess.Popen([cli, "auth", "login"], cwd=os.path.expanduser("~"),
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   start_new_session=True)
+        LOGIN_PROCESSES[provider] = process
+    time.sleep(0.15)
+    if process.poll() is not None:
+        raise RuntimeError(f"{provider} sign-in exited before opening its browser flow.")
+    return {"message": "Sign-in opened in your browser. Approve access there to finish connecting.", "pending": True}
+
+
 def service_item(name, label, status, **fields):
     return {"id": name, "name": label, "status": status, **fields}
 
@@ -473,6 +542,16 @@ AGENT_MCP = {
 }
 
 
+def same_mcp_endpoint(left, right):
+    """Allow clients to append tracking query parameters to an otherwise official endpoint."""
+    try:
+        a, b = urllib.parse.urlsplit(left), urllib.parse.urlsplit(right)
+        return (a.scheme.lower(), a.netloc.lower(), a.path.rstrip("/")) == \
+               (b.scheme.lower(), b.netloc.lower(), b.path.rstrip("/"))
+    except Exception:
+        return False
+
+
 def src_agent_mcp():
     """Report known MCP providers registered for Claude Code and Codex."""
     claude_cli = shutil.which("claude")
@@ -506,7 +585,7 @@ def src_agent_mcp():
                                          "connected": bool(cl and "connected" in cl)},
                               "codex": {"available": bool(shutil.which("codex") or os.path.isfile(codex_path)),
                                         "configured": bool(cx), "managed": bool(managed_codex.get(key)),
-                                        "connected": False, "url_matches": cx.get("url") == url if cx else False}}})
+                                        "connected": False, "url_matches": same_mcp_endpoint(cx.get("url") or "", url) if cx else False}}})
     return {"error": error, "providers": providers,
             "at": now().isoformat(timespec="seconds")}
 
@@ -539,6 +618,7 @@ def src_services():
 
     # Prefer the official CLI's Keychain OAuth session; use the read-only API key endpoint as fallback.
     key = service_key("elevenlabs", "ELEVENLABS_API_KEY")
+    login_pending = provider_login_pending("elevenlabs")
     api_key_saved = bool((cfg.get("credentials") or {}).get("elevenlabs"))
     pref = (cfg.get("preferences") or {}).get("elevenlabs", "auto")
     cli_available, cli_logged = bool(shutil.which("elevenlabs")), False
@@ -574,7 +654,7 @@ def src_services():
             method = "api"
         else:
             out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), "needs_auth", unit="characters",
-                                    cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                    cli_available=cli_available, cli_logged=cli_logged, login_pending=login_pending, preference=pref,
                                     api_key_saved=api_key_saved))
             d = None
             method = None
@@ -588,6 +668,7 @@ def src_services():
                                     if d.get("next_character_count_reset_unix") else None,
                                     overage=(d.get("current_overage") or {}).get("amount"), method=method,
                                     cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                    login_pending=login_pending,
                                     api_key_saved=api_key_saved,
                                     at=now().isoformat()))
     except Exception as e:
@@ -596,11 +677,13 @@ def src_services():
         out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), status,
                                 error=f"HTTP {code}" if code else str(e)[:180] if status == "error" else None,
                                 cli_available=cli_available, cli_logged=cli_logged, preference=pref,
+                                login_pending=login_pending,
                                 api_key_saved=api_key_saved,
                                 unit="characters"))
 
     # Prefer Higgsfield's local account CLI for personal balance; use the org report API as fallback.
     key = service_key("higgsfield", "HIGGSFIELD_ORG_KEY")
+    login_pending = provider_login_pending("higgsfield")
     api_key_saved = bool((cfg.get("credentials") or {}).get("higgsfield"))
     pref = (cfg.get("preferences") or {}).get("higgsfield", "auto")
     cli_available, cli_error = bool(shutil.which("higgsfield")), None
@@ -624,13 +707,13 @@ def src_services():
             hint = ("Select a workspace: higgsfield workspace list, then higgsfield workspace set <id>."
                     if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
             out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", error=hint,
-                                    cli_available=cli_available, preference=pref, api_key_saved=api_key_saved,
+                                    cli_available=cli_available, login_pending=login_pending, preference=pref, api_key_saved=api_key_saved,
                                     unit="credits"))
             cli_selected = False
     if pref == "api" or (pref == "auto" and key and (not cli_available or cli_error)) or (pref == "cli" and key and cli_error):
         if not key:
             out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", unit="credits / 30 d",
-                                    cli_available=cli_available, preference=pref, api_key_saved=api_key_saved))
+                                    cli_available=cli_available, login_pending=login_pending, preference=pref, api_key_saved=api_key_saved))
         else:
             try:
                 end = now()
@@ -670,13 +753,57 @@ def src_services():
                     if "workspace" in cli_error.lower() else "Sign in with `higgsfield auth login`.")
         out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "needs_auth", unit="credits",
                                 error=hint, cli_available=cli_available, preference=pref,
-                                api_key_saved=api_key_saved))
+                                api_key_saved=api_key_saved, login_pending=login_pending))
+
+    out.extend(src_provider_accounts(cfg))
 
     # Their current quota/plan fields remain manual; MCP is exposed separately to agents where available.
     out.extend([manual_service("suno", "Suno", "credits", cfg),
                 manual_service("capcut", "CapCut", "credits", cfg),
                 manual_service("astro", "Astro ASO", "subscription", cfg)])
     out.extend(custom_manual_services(cfg))
+    return out
+
+
+def src_provider_accounts(config):
+    """Read configured API account profiles without returning their credentials."""
+    out = []
+    accounts = [x for x in config.get("provider_accounts", []) if isinstance(x, dict) and x.get("enabled", True)]
+    for account in accounts[:10]:
+        provider, key = account.get("provider"), str(account.get("key") or "")
+        if provider not in ("elevenlabs", "higgsfield") or not key:
+            continue
+        ident = str(account.get("id") or "")
+        label = str(account.get("name") or provider)[:80]
+        fields = {"provider": provider, "provider_account_id": ident, "method": "api", "api_key_saved": True}
+        try:
+            if provider == "elevenlabs":
+                req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription",
+                    headers={"xi-api-key": key, "Accept": "application/json"})
+                data = json.load(urllib.request.urlopen(req, timeout=20))
+                used, limit = data.get("character_count"), data.get("character_limit")
+                fields.update(kind="usage", plan=data.get("tier"), used=used, limit=limit,
+                    remaining=max(0, limit-used) if isinstance(used,int) and isinstance(limit,int) else None,
+                    unit="characters", reset_at=datetime.fromtimestamp(data["next_character_count_reset_unix"], timezone.utc).isoformat()
+                    if data.get("next_character_count_reset_unix") else None, overage=(data.get("current_overage") or {}).get("amount"))
+            else:
+                end=now(); start=end-timedelta(days=30); rows=[]; page=None; data={}
+                for _ in range(10):
+                    params={"starting_at":start.isoformat(timespec="seconds"),"ending_at":end.isoformat(timespec="seconds"),"limit":1000}
+                    if page: params["page"]=page
+                    req=urllib.request.Request("https://fnf-api-gw.higgsfield.ai/fnf/v1/organization/generation_usage_report?"+urllib.parse.urlencode(params),
+                        headers={"x-api-key":key,"User-Agent":"QuotaBoard/1.0","Accept":"application/json"})
+                    data=json.load(urllib.request.urlopen(req,timeout=25)); rows.extend(data.get("data") or [])
+                    page=data.get("next_page") if data.get("has_more") else None
+                    if not page: break
+                generations=[r for r in rows if r.get("type")=="generation"]
+                fields.update(kind="usage",used=round(sum(float(r.get("credits") or 0) for r in generations),2),
+                    count=len(generations),unit="credits / 30 d",period_start=data.get("starting_at"),has_more=bool(page))
+            fields.update(status="connected",at=now().isoformat(timespec="seconds"))
+        except Exception as e:
+            fields.update(status="error",error=f"HTTP {getattr(e,'code',None)}" if getattr(e,"code",None) else f"{type(e).__name__}: {e}"[:180])
+            fields.setdefault("kind", "usage")
+        out.append(service_item(f"account-{ident}", label, fields.pop("status"), **fields))
     return out
 
 
@@ -775,6 +902,39 @@ def act_service_integration(body):
     name = str(body.get("provider") or "")
     cfg = service_config()
     creds = cfg.setdefault("credentials", {})
+    if name == "provider_account:add":
+        provider = str(body.get("account_provider") or "")
+        label = str(body.get("name") or "").strip()[:80]
+        key = str(body.get("key") or "").strip()
+        if provider not in ("elevenlabs", "higgsfield") or not label or not key:
+            raise ValueError("Choose ElevenLabs or Higgsfield and provide an account name and API key.")
+        accounts = cfg.setdefault("provider_accounts", [])
+        if len(accounts) >= 10:
+            raise ValueError("A maximum of 10 API accounts is supported.")
+        if len(key) > 4096:
+            raise ValueError("credential too long")
+        ident = "acct-" + secrets.token_hex(6)
+        accounts.append({"id": ident, "provider": provider, "name": label, "method": "api", "key": key, "enabled": True})
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"id": ident, "message": "Provider API account added."}
+    if name.startswith("provider_account:"):
+        ident = name.split(":", 1)[1]
+        accounts = cfg.setdefault("provider_accounts", [])
+        account = next((x for x in accounts if x.get("id") == ident), None)
+        if not account:
+            raise ValueError("Provider account not found.")
+        if body.get("disconnect"):
+            cfg["provider_accounts"] = [x for x in accounts if x.get("id") != ident]
+        elif "name" in body:
+            label = str(body.get("name") or "").strip()[:80]
+            if not label: raise ValueError("Account name is required.")
+            account["name"] = label
+        elif "enabled" in body:
+            account["enabled"] = bool(body.get("enabled"))
+        save_service_config(cfg)
+        refresh("services", src_services)
+        return {"message": "Provider API account removed." if body.get("disconnect") else "Provider API account saved."}
     if name == "tinyfish" and "display_name" in body:
         label = str(body.get("display_name") or "").strip()[:80]
         names = cfg.setdefault("display_names", {})
@@ -785,6 +945,10 @@ def act_service_integration(body):
         save_service_config(cfg)
         refresh("services", src_services)
         return {"message": "Provider display name saved."}
+    if name in ("elevenlabs", "higgsfield") and body.get("login"):
+        result = start_provider_login(name)
+        refresh("services", src_services)
+        return result
     if name == "custom:add":
         label = str(body.get("name") or "").strip()[:80]
         kind = str(body.get("kind") or "credits")
@@ -1471,6 +1635,9 @@ def view():
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
            "quotas": D.get("quotas") or {}, "services": D.get("services") or [],
+           "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
+                                  "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
+                                 for a in service_config().get("provider_accounts", []) if isinstance(a, dict)],
            "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
            "runtimes": {rt["name"]: {"provider": rt["provider"], "agents": runtime_agents.get(rt["name"], [])}
                         for rt in runtimes.values()},
