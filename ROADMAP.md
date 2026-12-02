@@ -60,10 +60,10 @@
 | ElevenLabs | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. Yerel CLI OAuth akışı başlatıldı; QuotaBoard verisi hâlâ `needs_auth` gösteriyor, yani onay callback'i tamamlanmadı. | Açık tarayıcıdaki ElevenLabs onayını tamamla; ardından Settings > Provider accounts'tan **Refresh now** ile durumu kontrol et. |
 | Higgsfield | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi. Yerel CLI OAuth akışı başlatıldı; QuotaBoard verisi hâlâ `needs_auth` gösteriyor. | Tarayıcıdaki Higgsfield onayını tamamla, sonra CLI'da çalışma alanını seç (`higgsfield workspace list`, `higgsfield workspace set <id>`); Codex'i yeniden başlat. |
 | Suno | Resmî hosted MCP, Claude Code ve Codex ayarlarına eklendi; kredi ve yenilenme elle izlenebilir. | Claude Code'da `/mcp` ile, Codex'te uygulamayı yeniden başlatıp sağlayıcı OAuth'unu tamamla. |
-| Astro ASO | Yerel MCP `127.0.0.1:8089` üzerinde çalışmıyor; abonelik elle izlenebilir. | MCP servisini başlat/kur, sonra Ayarlar > Ajan araçları'ndan ekle. |
+| Astro ASO | MCP adresi `127.0.0.1:8089` Claude Code ve Codex'e kaydedildi; yerel sunucu kapalı olduğu için Claude bağlantı kontrolü `ECONNREFUSED` dönüyor. Abonelik elle izlenebilir. | Astro > Settings > MCP Server'dan sunucuyu etkinleştir; Codex'i yeniden başlatıp iki ajanda da bağlantıyı doğrula. |
 | CapCut | Bağlantı/kredi bilgisi elle izlenebilir; ücretsiz kullanım da desteklenir. | — |
 
-Bu tablo bir MCP kaydını doğrulanmış oturum gibi göstermez. “Kayıtlı” istemci ayar dosyasına yazıldığı, “bağlı” ise istemcinin gerçekten oturum açtığı anlamına gelir. ElevenLabs ve Higgsfield CLI girişleri başlatıldı; sağlayıcı onayı tamamlanana kadar bağlantıları `needs_auth` kalır. GUI başlatımlarında QuotaBoard kullanıcı login shell'inin ve standart yerel CLI dizinlerinin PATH'ini yükler; bununla Multica, agent ve fallback kaynakları canlıda tekrar doğrulandı.
+Bu tablo bir MCP kaydını doğrulanmış oturum gibi göstermez. “Kayıtlı” istemci ayar dosyasına yazıldığı, “bağlı” ise istemcinin gerçekten oturum açtığı anlamına gelir. ElevenLabs ve Higgsfield CLI girişleri çalışıyor; sağlayıcı onayı tamamlanana kadar bağlantıları `needs_auth` kalır. Bu oturumda tarayıcı izin penceresi yüzünden OAuth onayı tamamlanamadı. GUI başlatımlarında QuotaBoard kullanıcı login shell'inin ve standart yerel CLI dizinlerinin PATH'ini yükler; bununla Multica, agent ve fallback kaynakları canlıda tekrar doğrulandı.
 
 ## P0 — Temel rekabet ve günlük kullanım
 
