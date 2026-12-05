@@ -14,7 +14,7 @@ Sources, each refreshed in its own background thread:
   Anthropic's price ratios (input 1, output 5, cache write 1.25, cache read 0.1) times each model's unit price,
   fitted from ccusage's own per-model cost, so the totals agree with ccusage.
 - Antigravity CLI wrappers (`<cmd> -p /usage`); Codex app-server `account/rateLimits/read`; OpenRouter /api/v1/key
-  with opencode's key; the Claude plan tier from ~/.claude.json. Claude's plan percentages are only shown in the
+  with opencode's key; Copilot's monthly credits from `gh api /copilot_internal/user`; the Claude plan tier from ~/.claude.json. Claude's plan percentages are only shown in the
   Claude app; the page lets you type them in.
 - Multica (optional): runtimes, agents and runs from its CLI. A Multica session's Claude transcript lives in
   ~/.claude/projects/*multica-workspaces*…-<issue>-<last 12 hex of the run id>-worktree, which ties it to its run.
@@ -678,15 +678,36 @@ def src_issues():
         off += len(page)
 
 
+class SignedOut(RuntimeError):
+    """The account's wrapper has no login: exit code 41, "not authenticated, login required" on stderr."""
+
+
+def agy_run(args, timeout=90):
+    r = subprocess.run([x(a) for a in args], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    err = (r.stderr or r.stdout).strip()
+    if r.returncode == 41 or "not authenticated" in err.lower():
+        raise SignedOut(err[:200] or "not authenticated, login required")
+    if r.returncode != 0:
+        raise RuntimeError(err[:300] or f"exit {r.returncode}")
+    return r.stdout
+
+
 def agy_usage(cmd):
-    out = sh([cmd, "-p", "/usage", "--print-timeout", "30s"], timeout=90)
+    """Rows of `/usage`: two groups since Nov 2026, "Gemini Models" (Carbon and Argon included) and "Claude and GPT
+    models", each weekly + 5-hour. A 5-hour row reads `disabled` instead of a percentage once its group's weekly limit
+    is used up: `left` stays as printed, `state` says what it means and `blocked_until` is the weekly reset."""
+    out = agy_run([cmd, "-p", "/usage", "--print-timeout", "30s"])
     rows = []
     for line in out.splitlines():
         p = line.split("\t")
         if len(p) >= 3:
-            rows.append({"group": p[0], "limit": p[1], "left": p[2], "reset": p[3].strip() if len(p) > 3 else ""})
+            rows.append({"group": p[0], "limit": p[1], "left": p[2].strip(), "reset": p[3].strip() if len(p) > 3 else ""})
     if not rows:
         raise RuntimeError("empty quota table (not signed in?)")
+    weekly = {r["group"]: r["reset"] for r in rows if limit_name(r["limit"]) == "weekly"}
+    for r in rows:
+        if r["left"].lower() == "disabled":
+            r["state"], r["blocked_until"] = "weekly_done", weekly.get(r["group"], "")
     return rows
 
 
@@ -695,6 +716,8 @@ def src_antigravity():
     for acc in CFG["antigravity"]:
         try:
             out[acc["name"]] = {"rows": agy_usage(acc["command"])}
+        except SignedOut as e:  # no login on this wrapper: said as such, never read as 0%
+            out[acc["name"]] = {"error": str(e)[:200], "signed_out": True}
         except Exception as e:  # one account failing must not hide the others
             out[acc["name"]] = {"error": str(e)[:200]}
         out[acc["name"]].update({"command": acc["command"], "note": acc.get("note", ""), "runtimes": acc.get("runtimes", [])})
@@ -831,6 +854,7 @@ def copilot_limits():
                                "remaining": quota.get("remaining"), "limit": quota.get("entitlement"),
                                "left": quota.get("percent_remaining")})
     return {"plan": d.get("copilot_plan") or "", "sku": d.get("access_type_sku") or "",
+            "models": ["auto"],  # on the individual plan a model picked by name answers "not available"
             "rows": [{"kind": "premium_interactions", "window": "monthly", "left": left,
                       "remaining": remaining, "limit": limit, "unlimited": bool(pi.get("unlimited")),
                       "reset": ts(reset).isoformat() if reset else ""}], "allowances": allowances}
@@ -2107,7 +2131,7 @@ def remind_quotas():
     for name, a in agy.items():
         for r in a.get("rows", []):
             left, w = pct_value(r["left"]), limit_name(r["limit"])
-            group = r["group"].replace("Claude and GPT models", "Claude / GPT").replace("Gemini Models", "Gemini").replace("Gemini 4 Argon", "Argon")
+            group = r["group"].replace("Claude and GPT models", "Claude / GPT").replace("Gemini Models", "Gemini")
             if r.get("reset") and left is not None:
                 out.append({"id": f"agy|{name}|{r['group']}|{w}", "name": f"Antigravity {name} · {group}", "window": w, "left": left, "reset": r["reset"]})
     # Claude's weekly limit: only from the app's numbers typed in, and only while that reading belongs to this week
@@ -2233,13 +2257,14 @@ LEVELS = ("low", "medium", "high", "xhigh", "max", "ultra")
 def src_catalog():
     """Which models each runtime kind offers and which thinking levels each model takes.
     Claude: a separate thinking level. Antigravity: the level is the model name's suffix (`agy models`).
-    Codex: levels per model from its local models cache. Opencode: model names only."""
+    Codex: levels per model from its local models cache, with the ones it calls legacy and the hidden ones listed.
+    Copilot: `auto` only. Opencode: model names only."""
     cat = {"claude": {"in_name": False, "models": {m: list(THINKING) for m in CLAUDE_MODELS}}}
-    cmd = next((a["command"] for a in CFG["antigravity"]), "agy" if shutil.which("agy") else None)
-    if cmd:
+    cmds = [a["command"] for a in CFG["antigravity"]] or (["agy"] if shutil.which("agy") else [])
+    for cmd in cmds:  # the first account that is signed in answers
         try:
             models = {}
-            for line in sh([cmd, "models"], timeout=90).splitlines():
+            for line in agy_run([cmd, "models"]).splitlines():
                 name = line.split("\t")[0].strip()
                 if not re.fullmatch(r"[\w.:/-]+", name):
                     continue
@@ -2250,14 +2275,20 @@ def src_catalog():
                     models.setdefault(name, [])
             if models:
                 cat["antigravity"] = {"in_name": True, "models": {b: sorted(l, key=LEVELS.index) for b, l in models.items()}}
+                break
         except Exception:
             pass
     try:
         d = json.load(open(os.path.expanduser("~/.codex/models_cache.json")))
-        cat["codex"] = {"in_name": False, "models": {m["slug"]: [l["effort"] for l in m.get("supported_reasoning_levels") or []]
-                                                     for m in d.get("models", []) if m.get("slug")}}
-    except (OSError, ValueError, KeyError):
+        ms = [m for m in d.get("models", []) if m.get("slug")]
+        cat["codex"] = {"in_name": False, "models": {m["slug"]: [l["effort"] for l in m.get("supported_reasoning_levels") or []] for m in ms},
+                        "legacy": [m["slug"] for m in ms if "legacy" in (m.get("description") or "").lower()],
+                        "hidden": [m["slug"] for m in ms if m.get("visibility") == "hide"],
+                        "about": {m["slug"]: m.get("description") or "" for m in ms}}
+    except (OSError, ValueError, KeyError, TypeError):
         pass
+    if shutil.which("copilot") or shutil.which("gh"):
+        cat["copilot"] = {"in_name": False, "models": {"auto": []}}  # the individual plan runs `auto` only
     if shutil.which("opencode"):
         try:
             names = [l.strip() for l in sh(["opencode", "models"], timeout=60).splitlines() if re.fullmatch(r"[\w.:/@+-]+", l.strip())]
@@ -2728,7 +2759,21 @@ def fallback_view(fb, agents, runtimes, live, t_now):
     return {"rows": rows, "events": fb.get("events") or [], "editable": bool((CFG.get("multica") or {}).get("agent_files")),
             "runtimes": [{"id": rid, "name": r["name"], "provider": r["provider"], "online": r["online"], "models": sorted(models.get(rid, []))}
                          for rid, r in sorted(rts.items(), key=lambda x: x[1]["name"])],
-            "agents_without": sorted(a["name"] for a in agents if not any(r["id"] == a["id"] for r in rows) and a.get("file"))}
+            "agents_without": sorted(a["name"] for a in agents if not any(r["id"] == a["id"] for r in rows) and a.get("file")),
+            "harvest": harvest_view(fb.get("hasat"), t_now)}
+
+
+def harvest_view(h, t_now):
+    """The watchdog's quota harvest (optional `hasat` in the status contract): pools that reset soon with much left,
+    what it started or moved for them, and why it did nothing."""
+    if not isinstance(h, dict):
+        return None
+    pools = [{"name": p.get("ad"), "left": p.get("kalan"), "reset": p.get("reset"), "estimate": bool(p.get("tahmini"))}
+             for p in h.get("havuzlar") or [] if p.get("hasatta") and ts(p.get("reset")) and ts(p["reset"]) > t_now]
+    a = h.get("ayar") or {}
+    return {"on": not h.get("kapali") and a.get("acik", True), "pools": pools, "waiting": h.get("bekleyen") or [],
+            "moves": (h.get("hareketler") or [])[-5:], "at": h.get("zaman"), "error": h.get("hata"),
+            "limits": {"hours": a.get("saat"), "pct": a.get("yuzde"), "short_hours": a.get("kisa_saat"), "short_pct": a.get("kisa_yuzde")}}
 
 
 def model_mode():
@@ -2749,7 +2794,7 @@ def local_tools_view():
 
 def catalog_for(agents, runs, cat):
     """The catalog, plus whatever model an agent or run already uses, so a current value is always selectable."""
-    out = {p: {"in_name": c["in_name"], "models": {m: list(l) for m, l in c["models"].items()}} for p, c in cat.items()}
+    out = {p: {**c, "models": {m: list(l) for m, l in c["models"].items()}} for p, c in cat.items()}
     out.setdefault("claude", {"in_name": False, "models": {m: list(THINKING) for m in CLAUDE_MODELS}})
     for a in agents:
         p = a["provider"] or "other"
@@ -2835,12 +2880,14 @@ def advice(v, runs, issues, t_now):
                 agent=r["agent"], issue=r["issue_key"], minutes=r["running_minutes"])
 
     for name, acc in v["antigravity"].items():
+        if acc.get("signed_out"):
+            add("medium", "agy_login", account=name, command=acc.get("command", ""),
+                agents=[a["name"] for a in v["agents"] if a["runtime"] in acc.get("runtimes", [])])
         for row in acc.get("rows") or []:
-            if row["left"] not in ("0%", "1%"):
+            if row["left"] not in ("0%", "1%"):  # a `disabled` 5-hour row is covered by its weekly row at 0%
                 continue
-            g = row["group"].lower()
-            uses = (lambda m: "argon" in m) if "argon" in g else (lambda m: m.startswith("gemini") and "argon" not in m) \
-                if g.startswith("gemini") else (lambda m: m.startswith("claude") or m.startswith("gpt"))
+            g = row["group"].lower()  # Argon and Carbon draw on "Gemini Models"; there is no separate Argon pool
+            uses = (lambda m: m.startswith("gemini")) if g.startswith("gemini") else (lambda m: m.startswith(("claude", "gpt")))
             hit = [a["name"] for a in v["agents"] if a["runtime"] in acc.get("runtimes", []) and uses(a["model"])]
             if hit or not v["multica"]:
                 add("medium", "agy_empty", account=name, group=row["group"], window=limit_name(row["limit"]),
