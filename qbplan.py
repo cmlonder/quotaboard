@@ -179,6 +179,12 @@ def plan_jobs(jobs_view, pools):
 
 def plan_rebalance(v):
     pools = v.get("pools") or []
+    # A pool that failed to read looks like "unknown room" and would push working entries back for nothing: wait for a
+    # full read instead of planning on half of one.
+    unread = [k for k, a in (v.get("antigravity") or {}).items() if isinstance(a, dict) and (a.get("error") or not a.get("rows"))]
+    if unread:
+        return {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "chains": [], "jobs": [],
+                "notes": [f"Skipped: Antigravity {', '.join(unread)} could not be read this time; planning waits for a full read."]}
     chains = plan_chains(v.get("fallback"), pools)
     jobs, notes = plan_jobs(v.get("agy_jobs"), pools)
     if v.get("fallback") and not v["fallback"].get("editable"):
