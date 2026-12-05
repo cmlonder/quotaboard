@@ -50,6 +50,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import qbplan
+
+if __name__ == "__main__" and sys.argv[1:2] == ["rebalance"]:  # before the board's own start-up work (history, config)
+    sys.exit(qbplan.rebalance_main(sys.argv[2:]))
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "quotaboard.html")
 PROVIDER_CATALOG_FILE = os.path.join(HERE, "provider-catalog.json")
@@ -2461,6 +2466,26 @@ def src_local_jobs():
     return out
 
 
+def agy_jobs_run(*args, timeout=240):
+    """The Antigravity jobs adapter (agyjobs.py) over the configured sync tool, in its own process."""
+    conf = CFG.get("antigravity_jobs") or {}
+    if not conf.get("sync_tool"):
+        raise ValueError("antigravity_jobs.sync_tool is not configured")
+    r = subprocess.run([x(conf.get("python") or sys.executable), os.path.join(HERE, "agyjobs.py"), x(conf["sync_tool"]), *args],
+                       capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        raise RuntimeError((r.stderr or r.stdout).strip()[-300:] or f"exit {r.returncode}") from None
+    if r.returncode != 0 or "error" in d:
+        raise ValueError(d.get("error") or f"exit {r.returncode}")
+    return d
+
+
+def src_agy_jobs():
+    return agy_jobs_run("list")
+
+
 def src_stop_files():
     out = []
     for d in CFG.get("stop_files", []):
@@ -2484,6 +2509,8 @@ SOURCES = [("blocks", src_blocks, 60), ("scan", src_scan, 60), ("daily", src_dai
            ("stop_files", src_stop_files, 30), ("reminders", src_reminders, 300)]
 if CFG.get("local_jobs"):
     SOURCES.append(("local_jobs", src_local_jobs, 300))
+if (CFG.get("antigravity_jobs") or {}).get("sync_tool"):
+    SOURCES.append(("agy_jobs", src_agy_jobs, 900))
 if CFG["antigravity"]:
     SOURCES.append(("antigravity", src_antigravity, 1800))  # 30 dk: Google agy CLI'nin dışarıdan sık sürülmesini istemiyor (4 Ara 2026)
 if CFG.get("multica"):
@@ -2721,10 +2748,111 @@ def view():
            "history": HIST.since(24 * 14),
            "options": {"catalog": catalog_for(agents, runs, D.get("catalog") or {})}}
     out["jobs"] = job_accounting_view(out, price)
-    out["fallback"] = fallback_view(D.get("fallback"), agents, runtimes, live, t_now)
+    out["pools"] = pools_view(out, t_now)
+    out["fallback"] = qbplan.annotate_fallback(fallback_view(D.get("fallback"), agents, runtimes, live, t_now), out["pools"])
+    out["agy_jobs"] = agy_jobs_view(D.get("agy_jobs"), out["pools"])
     out["reminders"] = D.get("reminders")
     out["today_ccusage"] = next((d["usd"] for d in out["daily"] if d["day"] == today), None)
     out["advice"] = advice(out, runs, issues, t_now)
+    return out
+
+
+def pace_empty_at(points, left, t_now):
+    """When a pool runs out at its recent pace, by the page's own rule: readings of the last 3 hours, at least
+    30 minutes apart, that fell by 2 points or more. None when there is no such trend."""
+    pts = []
+    for t, val in points or []:
+        at = ts(t)
+        if at and at >= t_now - timedelta(hours=3) and isinstance(val, (int, float)):
+            pts.append((at, val))
+    if not pts or (t_now - pts[-1][0]).total_seconds() > 60:
+        pts.append((t_now, left))
+    (t0, v0), (t1, v1) = pts[0], pts[-1]
+    if t1 - t0 < timedelta(minutes=30) or v0 - v1 < 2:
+        return None
+    slope = (v1 - v0) / (t1 - t0).total_seconds()
+    return t_now + timedelta(seconds=left / -slope)
+
+
+def pools_view(v, t_now):
+    """Every quota pool the board reads, as one flat list: provider, window, % left, reset, when it runs out at the
+    current pace and whether that is before the reset. The MCP server, the suggestions and the planner read this."""
+    hist, q, out = v.get("history") or {}, v.get("quotas") or {}, []
+
+    def add(pid, provider, label, window, left, reset, key=None, empty_at=None, **extra):
+        try:
+            left = None if left is None else max(0.0, min(100.0, float(left)))
+        except (TypeError, ValueError):
+            left = None
+        try:
+            r = ts(reset) if reset else None
+        except ValueError:
+            r = None
+        r = r if r and r > t_now else None
+        if empty_at is None and left is not None and key:
+            empty_at = pace_empty_at(hist.get(key), left, t_now)
+        out.append({"id": pid, "provider": provider, "label": label, "window": window,
+                    "left": None if left is None else round(left, 1), "reset": r.isoformat() if r else None,
+                    "empty_at": empty_at.isoformat() if empty_at else None,
+                    "dry": bool(left is not None and (left <= 0 or (empty_at and (not r or empty_at < r)))),
+                    "estimate": False, "paid": False, **extra})
+
+    line = read_claude_statusline() or {}
+    manual = (q.get("claude") or {}).get("manual") or {}
+    w = v.get("window") or {}
+    if line.get("five_hour"):
+        add("claude|5h", "claude", "Claude 5-hour window", "5h", line["five_hour"]["left"], line["five_hour"]["reset"])
+    elif w.get("cap") and w.get("end"):
+        add("claude|5h", "claude", "Claude 5-hour window", "5h", 100 * (1 - w["usd"] / w["cap"]), w["end"],
+            empty_at=ts(w["full_at"]) if w.get("full_before_end") else None, estimate=True)
+    if line.get("weekly"):
+        add("claude|weekly", "claude", "Claude weekly", "weekly", line["weekly"]["left"], line["weekly"]["reset"])
+    elif manual.get("weekly") is not None and manual.get("weekly_reset"):
+        base, wk = ts(manual["weekly_reset"]), timedelta(days=7)
+        nxt = base + wk * max(0, -(-(t_now - base) // wk))
+        add("claude|weekly", "claude", "Claude weekly", "weekly", 100 - manual["weekly"], nxt.isoformat(), estimate=True)
+    for r in (q.get("codex") or {}).get("rows") or []:
+        add(f"codex|{r['window']}", "codex", f"Codex {r['window']}", r["window"], r.get("left"), r.get("reset"), f"codex|{r['window']}")
+    for r in (q.get("copilot") or {}).get("rows") or []:
+        if r.get("left") is not None:
+            add(f"copilot|{r['window']}", "copilot", f"Copilot {r['window']} premium requests", r["window"], r["left"],
+                r.get("reset"), f"copilot|{r['window']}")
+    for r in (q.get("openrouter") or {}).get("rows") or []:
+        if r.get("left") is not None:
+            add(f"openrouter|{r['kind']}", "openrouter", f"OpenRouter {r['kind'].replace('_', ' ')}", "daily" if r["kind"] == "free_requests" else "",
+                r["left"], r.get("reset"), f"openrouter|{r['kind']}", kind=r["kind"], paid=r["kind"] != "free_requests")
+    for r in (q.get("notebooklm") or {}).get("rows") or []:
+        add(f"notebooklm|{r['window']}", "notebooklm", f"NotebookLM {r['window']}", r["window"], r.get("left"), r.get("reset"),
+            f"notebooklm|{r['window']}")
+    accounts = {a["name"]: a for a in CFG.get("antigravity") or []}
+    for name, a in (v.get("antigravity") or {}).items():
+        for r in a.get("rows") or []:
+            window = limit_name(r["limit"])
+            done = r.get("state") == "weekly_done" or str(r.get("left", "")).lower() == "disabled"
+            add(f"agy|{name}|{r['group']}|{window}", "antigravity", f"Antigravity {name} {r['group']} {window}", window,
+                0 if done else pct_value(r.get("left")), r.get("blocked_until") if done else r.get("reset"),
+                f"agy|{name}|{r['group']}|{window}", account=name, group=r["group"],
+                runtimes=a.get("runtimes") or (accounts.get(name) or {}).get("runtimes") or [])
+    return out
+
+
+def agy_jobs_view(jobs, pools):
+    """The Antigravity jobs with, for each job, the room its model's pools have on every account."""
+    if not jobs:
+        return None
+    amap = (CFG.get("antigravity_jobs") or {}).get("accounts") or {}
+    out = {**jobs, "account_map": amap}
+    rows = []
+    for j in jobs.get("jobs") or []:
+        g = qbplan.agy_group(j.get("model"))
+        room = {}
+        for acc, name in amap.items():
+            ps = qbplan.account_pools(pools, name, g)
+            if ps:
+                tight = min(ps, key=lambda p: p["left"])
+                room[acc] = {"left": tight["left"], "dry": any(p["dry"] for p in ps), "pool": tight["label"]}
+        rows.append({**j, "group": g, "room": room})
+    out["jobs"] = rows
     return out
 
 
@@ -3380,6 +3508,35 @@ def act_fallback_chain(body):
     return {"message": f"{a['name']}: fallback chain saved ({len(chain)}).{note} The watchdog reads it on its next turn."}
 
 
+def act_agy_job(body):
+    """Move an Antigravity job to another account and/or model. Without `apply` it is a dry run: the settings block it
+    would write and the sync tool's plan. With `apply` it writes the block in Multica and runs the sync tool's
+    `--kontrol`; the tool's own nightly run applies it in Antigravity. `action: refresh` re-reads the list."""
+    if body.get("action") == "refresh":
+        refresh("agy_jobs", src_agy_jobs)
+        return {"message": "Antigravity jobs re-read.", "ok": DATA["sources"].get("agy_jobs", {}).get("ok")}
+    job = str(body.get("job") or "").strip()
+    if not job:
+        raise ValueError("job is required")
+    args = [job]
+    for k in ("account", "model"):
+        val = str(body.get(k) or "").strip()
+        if val:
+            if not re.fullmatch(r"[\w.:-]{1,60}", val):
+                raise ValueError(f"invalid {k}")
+            args += [f"--{k}", val]
+    apply = body.get("apply") is True
+    res = agy_jobs_run("set" if apply else "plan", *args)
+    qbplan.log_action(body.get("via") or "page", "move_antigravity_job", {"job": job, "account": body.get("account"),
+                      "model": body.get("model"), "apply": apply}, {k: res.get(k) for k in ("from", "to", "plan", "applied")})
+    if apply and res.get("applied"):
+        NEXT["agy_jobs"] = 0  # the collector re-reads the list on its next tick
+    if not apply:
+        res["message"] = (f"{res['name']}: {res['from']['account']} · {res['from']['model']} → {res['to']['account']} · "
+                          f"{res['to']['model']}" if res["changed"] else f"{res['name']}: nothing would change.")
+    return res
+
+
 ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
            "/api/claude/statusline": act_claude_statusline,
@@ -3387,7 +3544,7 @@ ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore":
            "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
            "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools,
            "/api/local-cli": act_local_cli, "/api/custom-api": act_custom_api,
-           "/api/jobs": act_jobs, "/api/quota-source": act_quota_source}
+           "/api/jobs": act_jobs, "/api/quota-source": act_quota_source, "/api/antigravity/job": act_agy_job}
 
 
 class Handler(BaseHTTPRequestHandler):

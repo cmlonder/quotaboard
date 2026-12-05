@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Re-plans fallback chains and Antigravity jobs by remaining quota every 6 hours with quotaboard.py rebalance, in apply mode.
+     Installed DISABLED: launchd skips it at login until you turn it on:
+       launchctl enable gui/$(id -u)/com.cemalonder.quotaboard-rebalance
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.cemalonder.quotaboard-rebalance.plist
+     Off again: launchctl bootout gui/$(id -u)/com.cemalonder.quotaboard-rebalance; launchctl disable gui/$(id -u)/com.cemalonder.quotaboard-rebalance -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.cemalonder.quotaboard-rebalance</string>
+  <key>Disabled</key><true/>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/cemalonder/.asdf/installs/python/3.13.5/bin/python3</string>
+    <string>/Users/cemalonder/Dev/quotaboard/quotaboard.py</string>
+    <string>rebalance</string>
+    <string>--apply</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/cemalonder/Dev/quotaboard</string>
+  <key>StartInterval</key><integer>21600</integer>
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key><string>/Users/cemalonder/.config/quotaboard/rebalance.log</string>
+  <key>StandardErrorPath</key><string>/Users/cemalonder/.config/quotaboard/rebalance.log</string>
+</dict>
+</plist>

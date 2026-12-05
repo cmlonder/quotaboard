@@ -193,6 +193,23 @@ When `agent_files` is set, the chain is the agent file's `fallback:` front-matte
 
 The config lives in `~/.config/quotaboard/` (or wherever `QUOTABOARD_CONFIG` points), outside the repo. So do the Claude percentages you type in (`claude-percentages.json`) and the quota readings (`history.jsonl`, kept for 14 days).
 
+## Control plane: MCP and rebalance
+
+The board can also steer work, not only show it.
+
+- **MCP server.** `quotaboard_mcp.py` is a stdio MCP server over the running board. Register it with
+  `claude mcp add quotaboard -- python3 /path/to/quotaboard_mcp.py`. Read tools: `quotas`, `agents`, `antigravity_jobs`,
+  `alerts`. Action tools: `switch_agent`, `restore_agent`, `move_antigravity_job`, `rebalance`. Every action tool is a dry
+  run unless called with `apply=true`, and goes through the same endpoint as the matching button on the page. Each
+  applied action is logged to `~/.config/quotaboard/actions.jsonl`.
+- **Rebalance.** `quotaboard.py rebalance [--apply] [--json]` re-plans by remaining quota: it reorders each agent's
+  fallback chain so the entry with the most room until its reset comes first (a 15-point margin keeps it from
+  flip-flopping), and moves an enabled Antigravity job to the other account when its own pool runs dry before reset.
+  It never adds a paid tier. Without `--apply` it only prints the plan.
+- **Scheduled rebalance.** `launchd/com.cemalonder.quotaboard-rebalance.plist` runs `rebalance --apply` every 6 hours.
+  It ships disabled; the comment at the top of the file shows how to turn it on and off. Output goes to
+  `~/.config/quotaboard/rebalance.log`.
+
 ## How the numbers are made
 
 - **Claude cost per session**: ccusage reports a session's lifetime total, not what it spent today. So quotaboard reads `~/.claude/projects/**/*.jsonl` itself, incrementally, and sums tokens per session, hour and model.

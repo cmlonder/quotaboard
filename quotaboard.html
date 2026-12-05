@@ -817,6 +817,9 @@ pre.log { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12p
 .fb-add h3 { font-size: 13px; color: var(--ink-2); }
 .menu-list .n { display: grid; }
 .fb-step.cur { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.fb-sg { display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 6px; padding: 0; text-align: left; font-size: 12px; line-height: 1.35; }
+.fb-sg .ic { flex: none; margin-top: 2px; }
+.fb-sg.urgent { color: var(--pen-red); font-weight: 600; }
 .fb-step.closed .m { text-decoration: line-through; text-decoration-color: var(--pen-red); }
 .fb-step .st { font-size: 12px; }
 .fb-arrow { color: var(--ink-3); display: inline-grid; }
@@ -1258,6 +1261,7 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
         <p class="view-lead" id="fb_lead"></p>
         <p class="view-lead" id="fb_harvest" hidden></p>
         <div class="card pane" id="fb_block"><div class="block-head"><h3 data-i="fallbacks"></h3><span class="aside" id="fb_aside"></span></div><div id="fallbacks"></div><div class="fb-add" id="fb_add"></div></div>
+        <div class="card pane" style="margin-top:20px" id="agj_block" hidden><div class="block-head"><h3 data-i="agj_title"></h3><span class="aside" id="agj_aside"></span></div><p class="cell-sub" data-i="agj_lead" style="margin:0 0 10px"></p><div id="agj"></div></div>
         <div class="card pane" style="margin-top:20px"><div class="block-head"><h3 data-i="fb_moves"></h3></div><div id="fb_events"></div></div>
       </section>
 
@@ -1520,6 +1524,14 @@ const I18N = {
     cf_fb_restore_t: "Return {a} to its own model?", cf_fb_restore_sub: "A run already going keeps its model; the next one uses the agent's own.",
     cf_fb_chain_t: "Save {a}'s fallback chain?", cf_fb_chain_sub: "Writes the fallback line in the agent's file and commits it. Nothing goes to Multica; the watchdog reads it on its next turn.",
     restore: "Return to own model", move_now: "Move to {x} now",
+    fb_suggest: "Suggested: {x} · {p} left", fb_suggest_back: "Suggested: back to own · {p} left", fb_suggest_now: "Move now: {x} · {p} left", fb_suggest_title: "Most room now: {pool}, resets {t}", fb_room: "{p} left", fb_room_dry: "{p} left, runs dry before reset", fb_room_unknown: "quota not read",
+    agj_title: "Antigravity jobs", agj_aside: "{n} jobs · {m} on · {c}", agj_checked: "checked {t}",
+    agj_lead: "Each job runs inside the Antigravity app on one account. Change its account or model here: the change is written to the job's Multica autopilot, and the sync tool applies it in Antigravity on its nightly run.",
+    agj_c_job: "Job", agj_c_account: "Account", agj_c_model: "Model", agj_c_when: "Schedule", agj_c_sync: "Sync", agj_on: "on", agj_off: "off",
+    agj_sync_in_sync: "in sync", agj_sync_pending: "waits for the nightly sync", agj_sync_missing: "not in Antigravity yet", agj_runs_dry: "runs dry",
+    agj_preview: "Preview", agj_none: "No Antigravity jobs read yet.", agj_err: "Could not read the jobs: {e}", agj_same: "Nothing would change.",
+    cf_agj_t: "Move {a}?", cf_agj_plan: "Sync plan", cf_agj_apply: "Write to Multica",
+    cf_agj_sub: "Writes the job's settings to its Multica autopilot and runs the sync tool's check. Antigravity itself changes on the sync tool's nightly run (04:30), which closes and reopens the app windows.",
     agent_models: "Agent models", switches: "Stop switches", local_jobs: "Local jobs", local_jobs_help: "Scheduled and always-on jobs on this machine, from the feeds in the config (local_jobs).", lj_running: "running", lj_waiting: "scheduled", lj_pending: "change pending", lj_error: "needs a look", lj_off: "off", no_local_jobs: "None configured. Add local_jobs to the config: each entry is a command that prints a JSON list of jobs.", a_agent: "Agent", a_runtime: "Runtime", a_model: "Model", a_thinking: "Thinking",
     default_level: "default", apply: "Apply", no_agents_list: "No agents.",
     model_note_file: "Rewrites the agent's file, runs the push command, commits the file.", model_note_mx: "Runs multica agent update.",
@@ -1532,7 +1544,7 @@ const I18N = {
     nothing_match: "Nothing matches these filters.", showing: "Showing {a} of {b}. Search to narrow it down.",
     updated: "updated {t}", unreachable: "server unreachable — is quotaboard running?",
     all_fresh: "all sources fresh", collecting: "collecting: {x}", not_readable: "{x} not readable",
-    src_blocks: "window", src_daily: "daily", src_scan: "sessions", src_quotas: "quotas", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "issues", src_agents: "agents", src_stop_files: "switches", src_local_jobs: "local jobs", src_reminders: "reminders", src_fallback: "fallbacks",
+    src_blocks: "window", src_daily: "daily", src_scan: "sessions", src_quotas: "quotas", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "issues", src_agents: "agents", src_stop_files: "switches", src_local_jobs: "local jobs", src_reminders: "reminders", src_fallback: "fallbacks", src_agy_jobs: "Antigravity jobs",
     other: "Other", min_ago: "{n} min ago", h_ago: "{n} h ago", d_ago: "{n} d ago", in_h: "{h} h {m} min", in_m: "{m} min", in_d: "{d} d {h} h",
     adv: {
       window_fills: ["At this pace the Claude window fills at {at}, before it resets at {end}.", "{usd} so far at {per_hour} an hour; the cap is estimated at {cap}. The app shows the real figure."],
@@ -1617,6 +1629,14 @@ const I18N = {
     cf_fb_restore_t: "{a} kendi modeline dönsün mü?", cf_fb_restore_sub: "Süren koşu kendi modeliyle biter; sonraki koşu ajanın kendi modeliyle başlar.",
     cf_fb_chain_t: "{a} için yedek zinciri kaydedilsin mi?", cf_fb_chain_sub: "Ajan dosyasındaki fallback satırını yazar ve commit'ler. Multica'ya bir şey gitmez; bekçi bir sonraki turda okur.",
     restore: "Kendi modeline döndür", move_now: "Şimdi {x|dat} geçir",
+    fb_suggest: "Öneri: {x} · {p} kaldı", fb_suggest_back: "Öneri: kendi modeline dön · {p} kaldı", fb_suggest_now: "Şimdi geçir: {x} · {p} kaldı", fb_suggest_title: "Şu an en çok yer burada: {pool}; yenilenme {t}", fb_room: "{p} kaldı", fb_room_dry: "{p} kaldı, yenilenmeden biter", fb_room_unknown: "kota okunmuyor",
+    agj_title: "Antigravity işleri", agj_aside: "{n} iş · {m} tanesi açık · {c}", agj_checked: "son kontrol {t}",
+    agj_lead: "Her iş Antigravity uygulamasında tek bir hesapta çalışır. Hesabını ya da modelini buradan değiştirebilirsin: değişiklik işin Multica'daki autopilot'una yazılır, eşitleyici gece çalışınca Antigravity'ye uygular.",
+    agj_c_job: "İş", agj_c_account: "Hesap", agj_c_model: "Model", agj_c_when: "Zaman", agj_c_sync: "Eşitleme", agj_on: "açık", agj_off: "kapalı",
+    agj_sync_in_sync: "eşit", agj_sync_pending: "gece eşitlemesini bekliyor", agj_sync_missing: "Antigravity'de henüz yok", agj_runs_dry: "yenilenmeden biter",
+    agj_preview: "Önizle", agj_none: "Henüz Antigravity işi okunmadı.", agj_err: "İşler okunamadı: {e}", agj_same: "Değişecek bir şey yok.",
+    cf_agj_t: "{a} taşınsın mı?", cf_agj_plan: "Eşitleme planı", cf_agj_apply: "Multica'ya yaz",
+    cf_agj_sub: "İşin ayarı Multica'daki autopilot'una yazılır, ardından eşitleyicinin kontrolü çalışır. Antigravity'nin kendisi eşitleyicinin gece 04:30'daki çalışmasında değişir; bu çalışma uygulama pencerelerini kapatıp yeniden açar.",
     agent_models: "Ajan modelleri", switches: "Durdurma anahtarları", local_jobs: "Yerel işler", local_jobs_help: "Bu makinede zamanlanmış ya da sürekli çalışan işler; ayardaki local_jobs kaynaklarından okunur.", lj_running: "çalışıyor", lj_waiting: "zamanı bekliyor", lj_pending: "bekleyen değişiklik", lj_error: "bakılmalı", lj_off: "kapalı", no_local_jobs: "Tanımlı değil. Ayara local_jobs ekle: her kayıt, işleri JSON listesi olarak yazdıran bir komuttur.", a_agent: "Ajan", a_runtime: "Runtime", a_model: "Model", a_thinking: "Düşünme",
     default_level: "varsayılan", apply: "Uygula", no_agents_list: "Ajan yok.",
     model_note_file: "Ajanın dosyasını yazar, gönderme komutunu çalıştırır, dosyayı commit'ler.", model_note_mx: "multica agent update çalıştırır.",
@@ -1629,7 +1649,7 @@ const I18N = {
     nothing_match: "Bu filtreyle bir şey yok.", showing: "{b} satırdan {a} tanesi gösteriliyor; aramayla daralt.",
     updated: "güncellendi {t}", unreachable: "sunucuya ulaşılamıyor; quotaboard çalışıyor mu?",
     all_fresh: "bütün kaynaklar güncel", collecting: "toplanıyor: {x}", not_readable: "{x} okunamadı",
-    src_blocks: "pencere", src_daily: "günlük", src_scan: "oturumlar", src_quotas: "kotalar", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "işler", src_agents: "ajanlar", src_stop_files: "anahtarlar", src_local_jobs: "yerel işler", src_reminders: "hatırlatmalar", src_fallback: "yedekler",
+    src_blocks: "pencere", src_daily: "günlük", src_scan: "oturumlar", src_quotas: "kotalar", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "işler", src_agents: "ajanlar", src_stop_files: "anahtarlar", src_local_jobs: "yerel işler", src_reminders: "hatırlatmalar", src_fallback: "yedekler", src_agy_jobs: "Antigravity işleri",
     other: "Diğer", min_ago: "{n} dk önce", h_ago: "{n} saat önce", d_ago: "{n} gün önce", in_h: "{h} sa {m} dk", in_m: "{m} dk", in_d: "{d} gün {h} sa",
     adv: {
       window_fills: ["Claude penceresi bu hızla {at|loc} dolar; sıfırlanma {end}.", "Şimdiye kadar {usd}, saatte {per_hour}; tavan tahmini {cap}. Gerçek değer uygulamada."],
@@ -3701,19 +3721,23 @@ function renderFallbacks(v) {
   }
   const step = (e, label, cur) => {
     const st = e.closed_until ? `<span class="st" style="color:var(--pen-red)">${icon("empty", "sm")} ${esc(t("fb_closed", {t: when(e.closed_until)}))}</span>` : !e.online ? `<span class="st muted">${icon("off", "sm")} ${esc(t("fb_offline"))}</span>` : "";
-    return `<span class="fb-step ${cur ? "cur" : ""} ${e.closed_until ? "closed" : ""}"><span class="r">${ptile(e.provider || e.runtime, true)}${esc(label)} · ${esc(e.runtime)}</span><span class="m">${esc(e.model)}${e.thinking ? " / " + esc(e.thinking) : ""}</span>${st}</span>`;
+    const rm = e.room, rst = !rm ? "" : !rm.known ? `<span class="st muted">${esc(t("fb_room_unknown"))}</span>`
+      : `<span class="st" style="color:var(${STATUS_COLOR[rm.dry ? "empty" : statusOf(rm.room)]})" title="${esc(rm.binding || "")}">${esc(t(rm.dry ? "fb_room_dry" : "fb_room", {p: pc(rm.room)}))}</span>`;
+    return `<span class="fb-step ${cur ? "cur" : ""} ${e.closed_until ? "closed" : ""}"><span class="r">${ptile(e.provider || e.runtime, true)}${esc(label)} · ${esc(e.runtime)}</span><span class="m">${esc(e.model)}${e.thinking ? " / " + esc(e.thinking) : ""}</span>${st || rst}</span>`;
   };
   const arrow = `<span class="fb-arrow" aria-hidden="true">→</span>`;
   $("fallbacks").innerHTML = fb.rows.length ? fb.rows.map(r => {
     const held = r.held || {};
     const state = r.on == null ? t("fb_now_own") : t("fb_now_on", {n: r.on + 1, s: when(held.since)}) + " · " + (held.back_at ? t("fb_back", {t: when(held.back_at)}) : t("fb_back_manual"));
     const editing_ = fbEdit && fbEdit.id === r.id;
+    const sg = r.suggest;
     const acts = [
       r.chain.length ? `<details class="menu"><summary class="btn" aria-haspopup="true">${icon("swap")}${esc(t("fb_move"))}${icon("chev", "sm")}</summary><ul class="menu-list">${r.chain.map((e, k) => `<li><button type="button" data-sw="${esc(r.id)}" data-n="${k + 1}" ${r.on === k || e.closed_until || !e.online ? "disabled" : ""}><span class="n">${ptile(e.provider || e.runtime, true)}</span><span>#${k + 1} · ${esc(e.runtime)} · ${esc(e.model)}</span>${r.on === k ? `<small>${esc(t("fb_here"))}</small>` : e.closed_until ? `<small>${esc(t("fb_closed", {t: when(e.closed_until)}))}</small>` : !e.online ? `<small>${esc(t("fb_offline"))}</small>` : ""}</button></li>`).join("")}</ul></details>` : "",
       r.on != null ? `<button class="btn primary" data-rs="${esc(r.id)}">${esc(t("fb_restore"))}</button>` : "",
       fb.editable && !editing_ ? `<button class="link" data-ed="${esc(r.id)}">${esc(t("fb_edit"))}</button>` : "",
     ].join("");
-    return `<div class="fb-row"><div class="fb-name"><b>${esc(r.name)}</b> ${r.on != null ? badge("fb") : ""}<span class="cell-sub" style="display:block">${esc(state)}${r.busy ? " · " + esc(t("fb_busy")) : ""}</span></div>
+    const sgBtn = sg ? `<button class="link fb-sg ${sg.urgent ? "urgent" : ""}" data-sg="${esc(r.id)}" title="${esc(t("fb_suggest_title", {pool: sg.pool || "", t: sg.reset ? when(sg.reset) : "–"}))}">${icon("swap", "sm")}${esc(t(sg.restore ? "fb_suggest_back" : sg.urgent ? "fb_suggest_now" : "fb_suggest", {x: sg.target, p: pc(sg.room)}))}</button>` : "";
+    return `<div class="fb-row"><div class="fb-name"><b>${esc(r.name)}</b> ${r.on != null ? badge("fb") : ""}<span class="cell-sub" style="display:block">${esc(state)}${r.busy ? " · " + esc(t("fb_busy")) : ""}</span>${sgBtn}</div>
       <div class="fb-chain">${step(r.own, t("fb_own"), r.on == null)}${r.chain.map((e, k) => `<span class="fb-link">${arrow}${step(e, "#" + (k + 1), r.on === k)}</span>`).join("")}</div>
       <div class="fb-acts">${acts}</div>${editing_ ? `<div style="grid-column:1/-1">${chainEditor(fb)}</div>` : ""}</div>`;
   }).join("") : `<div class="state">${icon("swap")}<b>${esc(t("no_fb_t"))}</b><p>${esc(t("fb_none"))}</p></div>`;
@@ -3727,6 +3751,7 @@ function renderFallbacks(v) {
   m.addEventListener("focusout", e => { if (m.open && !m.contains(e.relatedTarget)) m.open = false; }); });
   root.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => { const m = b.closest(".menu"); m.open = false; m.querySelector("summary").focus(); const r = fb.rows.find(x => x.id === b.dataset.sw), n = +b.dataset.n; confirmFbSwitch(r.id, r.name, n, stepLabel(r.chain[n - 1])); });
   root.querySelectorAll("[data-rs]").forEach(b => b.onclick = () => { const r = fb.rows.find(x => x.id === b.dataset.rs); confirmRestore(r.id, r.name); });
+  root.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { const r = fb.rows.find(x => x.id === b.dataset.sg); r.suggest.restore ? confirmRestore(r.id, r.name) : confirmFbSwitch(r.id, r.name, r.suggest.n, r.suggest.target); });
   root.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const r = fb.rows.find(x => x.id === b.dataset.ed); fbEdit = {id: r.id, name: r.name, chain: r.chain.map(e => ({runtime_id: e.runtime_id, model: e.model, thinking: e.thinking}))}; editing = true; renderFallbacks(v); });
   wireEditor(fb, v);
   $("fb_events").innerHTML = fb.events.length ? `<ul class="events">${fb.events.slice().reverse().slice(0, 12).map(e => `<li><time>${esc(when(e.at))}</time><span>${esc(e.text)}</span></li>`).join("")}</ul>` : `<div class="state">${icon("clock")}<p>${esc(t("fb_no_moves"))}</p></div>`;
@@ -3735,6 +3760,39 @@ function renderFallbacks(v) {
     : `<div class="state">${icon("info")}<p>${esc(t("fb_readonly"))}</p></div>`;
   if ($("fb_new")) $("fb_new").onchange = e => { const a = v.agents.find(x => x.name === e.target.value); if (a) { fbEdit = {id: a.id, name: a.name, chain: []}; editing = true; renderFallbacks(v); } };
   if (fbEdit && !fb.rows.some(r => r.id === fbEdit.id)) wireEditor(fb, v);
+}
+function renderAgyJobs(v) {
+  const J = v.agy_jobs, src = v.sources?.agy_jobs, blk = $("agj_block");
+  blk.hidden = !J && !src;
+  if (blk.hidden) return;
+  if (!J) { $("agj").innerHTML = `<div class="state">${icon("info")}<p>${esc(src?.error ? t("agj_err", {e: src.error}) : t("agj_none"))}</p></div>`; return; }
+  $("agj_aside").textContent = t("agj_aside", {n: J.jobs.length, m: J.jobs.filter(j => j.enabled).length, c: J.last_check ? t("agj_checked", {t: when(J.last_check)}) : ""});
+  const ST = {in_sync: "ok", pending: "low", missing: "off"};
+  const accLabel = (j, a) => { const r = j.room?.[a]; return r ? `${a} · ${pc(r.left)}${r.dry ? " · " + t("agj_runs_dry") : ""}` : a; };
+  $("agj").innerHTML = J.jobs.length ? `<table><thead><tr><th>${esc(t("agj_c_job"))}</th><th>${esc(t("agj_c_account"))}</th><th>${esc(t("agj_c_model"))}</th><th>${esc(t("agj_c_when"))}</th><th>${esc(t("agj_c_sync"))}</th><th></th></tr></thead><tbody>
+    ${J.jobs.map((j, i) => `<tr><td>${esc(j.name)}<span class="cell-sub" style="display:block">${esc(j.enabled ? t("agj_on") : t("agj_off"))}</span></td>
+      <td><select class="sel" data-j="${i}" data-f="account">${J.accounts.map(a => `<option value="${esc(a)}" ${a === j.account ? "selected" : ""}>${esc(accLabel(j, a))}</option>`).join("")}</select></td>
+      <td><select class="sel" data-j="${i}" data-f="model">${[...new Set([j.model, ...J.models])].map(m => `<option value="${esc(m)}" ${m === j.model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></td>
+      <td class="mono cell-sub">${esc(j.schedule)}</td>
+      <td title="${esc([...(j.pending || []), ...(j.warnings || [])].join("\n"))}">${badge(ST[j.sync] || "off", t("agj_sync_" + j.sync))}</td>
+      <td><button class="btn" data-j="${i}" disabled>${esc(t("agj_preview"))}</button></td></tr>`).join("")}</tbody></table>`
+    : `<div class="state">${icon("info")}<p>${esc(t("agj_none"))}</p></div>`;
+  const root = $("agj"), sel = (i, f) => root.querySelector(`select[data-j="${i}"][data-f="${f}"]`);
+  root.querySelectorAll("select[data-j]").forEach(s => s.onchange = () => { const i = s.dataset.j, j = J.jobs[i]; root.querySelector(`button[data-j="${i}"]`).disabled = sel(i, "account").value === j.account && sel(i, "model").value === j.model; editing = true; });
+  root.querySelectorAll("button[data-j]").forEach(b => b.onclick = async () => {
+    const j = J.jobs[b.dataset.j], body = {job: j.id, account: sel(b.dataset.j, "account").value, model: sel(b.dataset.j, "model").value};
+    b.classList.add("busy");
+    try {
+      const r = await fetch("/api/antigravity/job", {method: "POST", headers: {"Content-Type": "application/json", "X-Quotaboard": TOKEN}, body: JSON.stringify(body)});
+      const p = await r.json().catch(() => ({error: "?"}));
+      if (!r.ok) { toast(t("failed", {e: p.error}), {kind: "err"}); return; }
+      if (!p.changed) { toast(t("agj_same"), {kind: "info"}); return; }
+      const plan = (p.plan || []).length ? `<span class="sub">${esc(t("cf_agj_plan"))}:</span><pre class="log">${esc(p.plan.join("\n"))}</pre>` : "";
+      confirmBox(t("cf_agj_t", {a: j.name}), `${esc(p.from.account + " · " + p.from.model)} → <b>${esc(p.to.account + " · " + p.to.model)}</b>${plan}<pre class="log">${esc(p.block)}</pre><span class="sub">${esc(t("cf_agj_sub"))}</span>`,
+        async () => { editing = false; await act("/api/antigravity/job", {...body, apply: true}); }, t("cf_agj_apply"));
+    } catch (e) { toast(t("failed", {e: e.message}), {kind: "err"}); }
+    finally { b.classList.remove("busy"); }
+  });
 }
 function chainEditor(fb) {
   const rtName = id => fb.runtimes.find(r => r.id === id)?.name || id.slice(0, 8);
@@ -3761,7 +3819,7 @@ function wireEditor(fb, v) {
 }
 
 // ---------- chrome ----------
-const srcKeys = v => ["blocks", "daily", "scan", "quotas", "services", "agent_mcp", "antigravity", "multica", "issues", "agents", "fallback", "stop_files", "local_jobs", "reminders"].filter(k => k in v.sources || ["blocks", "daily", "scan", "quotas"].includes(k));
+const srcKeys = v => ["blocks", "daily", "scan", "quotas", "services", "agent_mcp", "antigravity", "multica", "issues", "agents", "fallback", "agy_jobs", "stop_files", "local_jobs", "reminders"].filter(k => k in v.sources || ["blocks", "daily", "scan", "quotas"].includes(k));
 function renderChrome(v) {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
@@ -3807,7 +3865,7 @@ document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { LANG 
 
 function safe(f) { try { f(D); } catch (e) { console.error(f.name, e); } }
 // only the open section is drawn; the rest waits until it is asked for
-const VIEW_FNS = {overview: () => [renderFirst], fallbacks: () => [renderFallbacks], spend: () => F.sub.spend === "sessions" ? [renderSessions] : F.sub.spend === "jobs" ? [renderJobs] : [renderSpend],
+const VIEW_FNS = {overview: () => [renderFirst], fallbacks: () => [renderFallbacks, renderAgyJobs], spend: () => F.sub.spend === "sessions" ? [renderSessions] : F.sub.spend === "jobs" ? [renderJobs] : [renderSpend],
   agents: () => F.sub.agents === "runs" ? [renderRuns] : [renderAgents], settings: () => [renderSettings]};
 function draw() {
   VIEWS.forEach(x => { $("v-" + x).hidden = x !== F.view; });
@@ -3816,7 +3874,7 @@ function draw() {
   if (F.view === "settings") renderSettings(D);
   if (!D) return;
   renderControls(D);
-  for (const f of VIEW_FNS[F.view]()) if (!(editing && (f === renderAgents || f === renderFallbacks))) safe(f);
+  for (const f of VIEW_FNS[F.view]()) if (!(editing && (f === renderAgents || f === renderFallbacks || f === renderAgyJobs))) safe(f);
 }
 function renderAll() { renderChrome(D); if (!D) { draw(); return; } draw(); }
 // #overview, #spend/sessions, #agents/runs, #settings/claude … ; the old #details/<tab> links still land
