@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 ROOM_MIN = 5      # a pool at or under this % is not offered as room
 MOVE_ROOM = 30    # an Antigravity job is moved only to an account whose pool has at least this much left
+DRY_MOVE_MAX = 60  # a "runs dry" projection on a nearly full pool is one busy hour stretched over the week: no move
 HYSTERESIS = 15   # a chain entry moves ahead of another only with this many points more room (no churn on 94 vs 100)
 CONFIG_DIR = os.path.expanduser(os.environ.get("QUOTABOARD_CONFIG_DIR", "~/.config/quotaboard"))
 ACTION_LOG = os.path.join(CONFIG_DIR, "actions.jsonl")
@@ -161,8 +162,9 @@ def plan_jobs(jobs_view, pools):
         here = account_pools(pools, accounts.get(j["account"]), group)
         if not here:
             continue
-        tight = min(here, key=lambda p: p["left"])
-        if not (any(p.get("dry") for p in here) or tight["left"] <= ROOM_MIN):
+        dry = [p for p in here if p.get("dry") and p["left"] <= DRY_MOVE_MAX]
+        tight = dry[0] if dry else min(here, key=lambda p: p["left"])  # name the pool that is the reason
+        if not (dry or tight["left"] <= ROOM_MIN):
             continue
         for other, name in accounts.items():
             if other == j["account"]:
