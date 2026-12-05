@@ -24,7 +24,7 @@ Runs from a terminal command, served on 127.0.0.1, viewed in a desktop browser n
 - Provider capabilities and connection instances should be data-driven. One provider may have multiple user-named accounts/workspaces and multiple independent methods (CLI, API/OAuth, MCP, manual).
 - Dashboard groups plan quotas, usage/production credits, subscriptions, and agent tool access; their units and sources remain distinct. Only user-enabled connections appear as active dashboard items.
 - CLI setup must identify its official source and exact local effect before installation or update; credentials stay in the provider's own sign-in flow or local secure store.
-- Claude's real plan percentages are not readable by scripts; the page estimates the 5-hour window and lets the user type the app's numbers in.
+- Claude Code's documented statusline provides native 5-hour and 7-day quota percentages and reset times locally. The page keeps manual readings as a labeled fallback, and estimates the 5-hour window from ccusage spend only until a native reading is available.
 - English and Turkish UI; default follows the browser language, with a switch that is remembered.
 
 ## Evidence on Hand

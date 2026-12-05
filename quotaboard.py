@@ -28,6 +28,8 @@ Actions (POST with the page's token; the server only answers 127.0.0.1 / localho
 Nothing here deletes data or spends money.
 """
 import glob
+import calendar
+import fcntl
 import json
 import os
 import re
@@ -37,6 +39,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
@@ -50,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "quotaboard.html")
 PROVIDER_CATALOG_FILE = os.path.join(HERE, "provider-catalog.json")
-CONFIG_DIR = os.path.expanduser("~/.config/quotaboard")
+CONFIG_DIR = os.path.expanduser(os.environ.get("QUOTABOARD_CONFIG_DIR", "~/.config/quotaboard"))
 WEIGHT = (1.0, 5.0, 1.25, 0.1)  # input, output, cache write, cache read — relative to the input price
 CLAUDE_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
 THINKING = ["low", "medium", "high", "xhigh", "max"]
@@ -181,11 +184,325 @@ CFG = load_config()
 PROJECTS = x(CFG["claude_projects"])
 MANUAL = os.path.join(CONFIG_DIR, "claude-percentages.json")
 SERVICE_CONFIG = os.path.join(CONFIG_DIR, "service-integrations.json")
+CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
+CLAUDE_STATUSLINE_DATA = os.path.join(CONFIG_DIR, "claude-statusline.json")
+JOBS_STORE = os.path.join(CONFIG_DIR, "jobs.json")
 HOME_DIR = os.path.expanduser("~").replace("/", "-").replace(".", "-")
 
 
 def now():
     return datetime.now(timezone.utc)
+
+
+JOB_EVENT_KINDS = {"usage", "charge", "quote", "estimate", "free", "refund", "unknown"}
+JOB_RUN_STATUSES = {"planned", "running", "completed", "failed", "cancelled", "in_review"}
+JOB_EXAMPLE = os.path.join(HERE, "examples", "ep001-workflow.jsonl")
+
+
+def _job_store_lock():
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    f = open(JOBS_STORE + ".lock", "a+")
+    os.chmod(JOBS_STORE + ".lock", 0o600)
+    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    return f
+
+
+def _job_empty():
+    return {"schema_version": 1, "workflows": {}, "runs": {}, "events": {}}
+
+
+def _job_validate_record(record):
+    if not isinstance(record, dict):
+        raise ValueError("Each JSONL line must be an object.")
+    kind = record.get("type")
+    if kind == "manifest":
+        if record.get("schema_version") != 1:
+            raise ValueError("Unsupported jobs JSONL schema version.")
+    elif kind == "workflow":
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}", str(record.get("workflow_id", ""))):
+            raise ValueError("Workflow needs a stable workflow_id.")
+        if not str(record.get("name", "")).strip():
+            raise ValueError("Workflow needs a name.")
+    elif kind == "run":
+        if not UUID.fullmatch(str(record.get("run_id", ""))):
+            raise ValueError("Run needs a UUID run_id.")
+        if not str(record.get("job_id", "")).strip() or not str(record.get("project", "")).strip():
+            raise ValueError("Run needs job_id and project.")
+        if record.get("status", "planned") not in JOB_RUN_STATUSES:
+            raise ValueError("Unknown run status.")
+    elif kind == "event":
+        if not re.fullmatch(r"[\w.:/@+-]{1,160}", str(record.get("event_id", ""))):
+            raise ValueError("Event needs a stable event_id (max 160 characters).")
+        if not UUID.fullmatch(str(record.get("run_id", ""))):
+            raise ValueError("Event needs a UUID run_id.")
+        if record.get("kind") not in JOB_EVENT_KINDS:
+            raise ValueError("Unknown event kind.")
+        if not str(record.get("provider", "")).strip() or not str(record.get("stage", "")).strip():
+            raise ValueError("Event needs provider and stage.")
+        amount = record.get("amount")
+        if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float))):
+            raise ValueError("Amount must be numeric or null.")
+        if record.get("kind") in ("quote", "estimate", "refund", "unknown") and amount is None:
+            # Unknown is an honest first-class row; quoted/estimated/refund amounts may also be unknown.
+            pass
+        if record.get("kind") == "charge" and not record.get("currency"):
+            raise ValueError("A charge needs its own currency; currencies are never converted implicitly.")
+    else:
+        raise ValueError("Record type must be workflow, run, or event.")
+    return kind
+
+
+def _job_read_unlocked():
+    try:
+        book = json.load(open(JOBS_STORE, encoding="utf-8"))
+    except FileNotFoundError:
+        book = _job_empty()
+        _job_write_unlocked(book)
+    if book.get("schema_version") != 1:
+        raise ValueError("Unsupported jobs ledger schema version.")
+    return book
+
+
+def _job_write_unlocked(book):
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    path = JOBS_STORE + ".tmp"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(book, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(path, JOBS_STORE)
+    os.chmod(JOBS_STORE, 0o600)
+
+
+def _job_parse_jsonl(text):
+    rows = []
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        try:
+            row = json.loads(line)
+            _job_validate_record(row)
+            rows.append(row)
+        except (json.JSONDecodeError, ValueError) as e:
+            raise ValueError(f"JSONL line {line_no}: {e}") from e
+    return rows, len([x for x in text.splitlines() if x.strip() and not x.lstrip().startswith("#")])
+
+
+def _job_apply_records(book, records):
+    inserted, duplicates = 0, 0
+    runs_by_id = book["runs"]
+    for row in records:
+        kind = row["type"]
+        if kind == "manifest":
+            continue
+        if kind == "workflow":
+            key = row["workflow_id"]
+            clean = {k: v for k, v in row.items() if k != "type"}
+            runs_by_id  # keep insertion order deterministic in JSON on all supported Python versions
+            book["workflows"].setdefault(key, clean)
+        elif kind == "run":
+            key = row["run_id"]
+            clean = {k: v for k, v in row.items() if k != "type"}
+            if key in runs_by_id:
+                duplicates += 1
+                continue
+            runs_by_id[key] = clean
+            inserted += 1
+        else:
+            key = row["event_id"]
+            clean = {k: v for k, v in row.items() if k != "type"}
+            if key in book["events"]:
+                duplicates += 1
+                continue
+            if clean["run_id"] not in runs_by_id:
+                raise ValueError(f"Event {key} refers to unknown run_id {clean['run_id']}.")
+            book["events"][key] = clean
+            inserted += 1
+    return {"inserted": inserted, "duplicates": duplicates, "events": len(book["events"]), "runs": len(book["runs"])}
+
+
+def _job_import_text(text):
+    records, parsed = _job_parse_jsonl(text)
+    lock = _job_store_lock()
+    try:
+        book = _job_read_unlocked()
+        result = _job_apply_records(book, records)
+        _job_write_unlocked(book)
+        result["parsed"] = parsed
+        return result
+    finally:
+        lock.close()
+
+
+def job_book():
+    lock = _job_store_lock()
+    try:
+        book = _job_read_unlocked()
+        return {"schema_version": book["schema_version"], "workflows": list(book["workflows"].values()),
+                "runs": list(book["runs"].values()), "events": list(book["events"].values())}
+    finally:
+        lock.close()
+
+
+def job_accounting_view(v, prices):
+    """Project exact, run-scoped Multica readings into the ledger response without persisting a second copy."""
+    book = job_book()
+    mc_runs = v.get("runs") or []
+    by_id = {r.get("task_id"): r for r in mc_runs if r.get("task_id")}
+    by_issue = defaultdict(list)
+    for r in mc_runs:
+        if r.get("issue_key"):
+            by_issue[r["issue_key"].casefold()].append(r)
+    job_id_counts = defaultdict(int)
+    for r in book["runs"]:
+        job_id_counts[str(r.get("job_id", "")).casefold()] += 1
+    auto_events, matches = [], {}
+    for job in book["runs"]:
+        links = job.get("links") or {}
+        source_id = links.get("multica_run_id")
+        match_reason = "exact run id" if source_id in by_id else ""
+        source = by_id.get(source_id)
+        issue = str(job.get("job_id", "")).casefold()
+        if not source and not links.get("multica_match_disabled") and issue and job_id_counts[issue] == 1 and len(by_issue.get(issue, [])) == 1:
+            source = by_issue[issue][0]
+            source_id = source["task_id"]
+            match_reason = "unique exact issue key"
+        if not source:
+            continue
+        if any(e.get("external_job_id") == source_id and str(e.get("provider", "")).casefold().startswith("multica")
+               for e in book["events"]):
+            # An explicit event from a different adapter already carries this task ID; never add its source snapshot again.
+            continue
+        matches[job["run_id"]] = {"source_id": source_id, "reason": match_reason, "agent": source.get("agent"),
+                                  "model": source.get("model"), "issue_key": source.get("issue_key")}
+        provider = source.get("provider") or "Multica"
+        account = source.get("runtime") or source.get("agent") or "Multica"
+        categories = (("input", "input tokens"), ("output", "output tokens"),
+                      ("cache_write", "cache-write tokens"), ("cache_read", "cache-read tokens"))
+        measured = []
+        for field, unit in categories:
+            value = source.get(field)
+            if isinstance(value, (int, float)) and value > 0:
+                event = {"event_id": f"auto:multica:{source_id}:{field}", "run_id": job["run_id"],
+                         "stage": "agents", "at": source.get("completed") or source.get("started") or source.get("created"),
+                         "provider": provider, "account": account, "model": source.get("model") or "unknown",
+                         "channel": "multica", "external_job_id": source_id, "kind": "usage", "amount": value,
+                         "unit": unit, "origin": "automatic", "evidence": f"Multica run {match_reason}",
+                         "source_ref": source_id, "billing_status": "not_applicable", "label": unit,
+                         "notes": "Per-run token count from the exact linked Multica task."}
+                auto_events.append(event)
+                measured.append(event)
+        price = prices.get(source.get("model") or "")
+        if price and measured:
+            tokens = {e["unit"]: e["amount"] for e in measured}
+            estimated_usd = (tokens.get("input tokens", 0) + tokens.get("output tokens", 0) * 5 +
+                             tokens.get("cache-write tokens", 0) * 1.25 + tokens.get("cache-read tokens", 0) * .1) * price
+            if estimated_usd > 0:
+                auto_events.append({"event_id": f"auto:multica:{source_id}:model-price-estimate", "run_id": job["run_id"],
+                                    "stage": "agents", "at": source.get("completed") or source.get("started") or source.get("created"),
+                                    "provider": provider, "account": account, "model": source.get("model") or "unknown",
+                                    "channel": "multica", "external_job_id": source_id, "kind": "estimate", "amount": round(estimated_usd, 6),
+                                    "currency": "USD", "unit": "USD", "origin": "automatic", "evidence": "Multica tokens × ccusage model rate",
+                                    "source_ref": source_id, "billing_status": "not_applicable", "label": "Model list-price equivalent estimate",
+                                    "notes": "Estimate only. Uses the model rate inferred from ccusage's per-model cost; it is not an invoice or subscription cash charge."})
+    book["auto_events"] = auto_events
+    book["matches"] = matches
+    return book
+
+
+def act_jobs(body):
+    action = body.get("action")
+    lock = _job_store_lock()
+    try:
+        book = _job_read_unlocked()
+        if action == "import":
+            records, parsed = _job_parse_jsonl(str(body.get("jsonl") or ""))
+            result = _job_apply_records(book, records)
+            result["parsed"] = parsed
+        elif action == "save_event":
+            event = dict(body.get("event") or {})
+            _job_validate_record({"type": "event", **event})
+            key, run_id = event["event_id"], event["run_id"]
+            if run_id not in book["runs"]:
+                raise ValueError("Choose an existing job run.")
+            prior = book["events"].get(key)
+            if prior:
+                if prior.get("origin") == "imported":
+                    raise ValueError("Imported source rows are read-only; add a correction event with a new event_id.")
+                event["created_at"] = prior.get("created_at") or now().isoformat(timespec="seconds")
+                event["edited_at"] = now().isoformat(timespec="seconds")
+            else:
+                event["created_at"] = now().isoformat(timespec="seconds")
+            event.setdefault("origin", "manual")
+            event.setdefault("evidence", "manual entry")
+            event["type"] = "event"
+            _job_validate_record(event)
+            event.pop("type", None)
+            book["events"][key] = event
+            result = {"saved": True, "event_id": key}
+        elif action == "delete_event":
+            key = str(body.get("event_id") or "")
+            if key not in book["events"]:
+                raise ValueError("No event with that id.")
+            del book["events"][key]
+            result = {"deleted": key}
+        elif action == "delete_example":
+            event_ids = [k for k, e in book["events"].items() if e.get("sample_id") == "ep001"]
+            sample_run_ids = {r.get("run_id") for r in book["runs"].values() if r.get("sample_id") == "ep001"}
+            for key in event_ids:
+                del book["events"][key]
+            run_ids = {rid for rid in sample_run_ids if not any(e.get("run_id") == rid for e in book["events"].values())}
+            for key in run_ids:
+                book["runs"].pop(key, None)
+            result = {"deleted_events": len(event_ids), "deleted_runs": len(run_ids)}
+        elif action == "start_run":
+            run = dict(body.get("run") or {})
+            run["run_id"] = run.get("run_id") or str(__import__("uuid").uuid4())
+            run["status"] = "running"
+            run["started_at"] = run.get("started_at") or now().isoformat(timespec="seconds")
+            run["type"] = "run"
+            _job_validate_record(run)
+            run.pop("type", None)
+            book["workflows"].setdefault(run.get("workflow_id", "ad-hoc"), {"workflow_id": run.get("workflow_id", "ad-hoc"),
+                "name": run.get("workflow_name") or "Ad hoc", "stages": run.get("stages") or []})
+            run.pop("workflow_name", None)
+            book["runs"][run["run_id"]] = run
+            result = {"run_id": run["run_id"], "run": run}
+        elif action == "complete_run":
+            run = book["runs"].get(str(body.get("run_id") or ""))
+            if not run:
+                raise ValueError("No run with that id.")
+            status = body.get("status", "completed")
+            if status not in {"completed", "failed", "cancelled", "in_review"}:
+                raise ValueError("Invalid final status.")
+            run["status"] = status
+            run["completed_at"] = now().isoformat(timespec="seconds")
+            result = {"run_id": run["run_id"], "status": status}
+        elif action == "link_multica":
+            run = book["runs"].get(str(body.get("run_id") or ""))
+            source_id = str(body.get("multica_run_id") or "")
+            available = {str(r.get("task_id")) for r in (DATA.get("multica") or {}).get("runs", []) if r.get("task_id")}
+            if not run or source_id not in available:
+                raise ValueError("Choose an available Multica run and a job attempt.")
+            if any(other_id != run["run_id"] and (other.get("links") or {}).get("multica_run_id") == source_id
+                   for other_id, other in book["runs"].items()):
+                raise ValueError("That Multica run is already linked to another attempt.")
+            run.setdefault("links", {})["multica_run_id"] = source_id
+            run["links"].pop("multica_match_disabled", None)
+            result = {"run_id": run["run_id"], "multica_run_id": source_id, "linked": True}
+        elif action == "unlink_multica":
+            run = book["runs"].get(str(body.get("run_id") or ""))
+            if not run:
+                raise ValueError("No run with that id.")
+            run.setdefault("links", {}).pop("multica_run_id", None)
+            run["links"]["multica_match_disabled"] = True
+            result = {"run_id": run["run_id"], "unlinked": True}
+        else:
+            raise ValueError("Unknown jobs action.")
+        _job_write_unlocked(book)
+        return result
+    finally:
+        lock.close()
 
 
 def ts(s):
@@ -294,11 +611,15 @@ def put(name, value=None, error=None):
 # ---------- sources ----------
 
 def src_blocks():
+    if not quota_source_enabled("claude"):
+        return []
     since = local(now() - timedelta(days=8)).strftime("%Y%m%d")
     return json.loads(sh(["ccusage", "blocks", "--json", "--since", since, "-O"]))["blocks"]
 
 
 def src_daily():
+    if not quota_source_enabled("claude"):
+        return {"daily": [], "weekly": []}
     since = local(now() - timedelta(days=21)).strftime("%Y%m%d")
     d = json.loads(sh(["ccusage", "daily", "--json", "--since", since, "-O", "--sections", "daily,weekly"], timeout=240))
     return {"daily": d.get("daily", []), "weekly": d.get("weekly", [])}
@@ -332,7 +653,9 @@ def src_multica():
                     continue
                 u = (t.get("usage") or [{}])[0] if t.get("usage") else {}
                 s, e = ts(t.get("started_at")), ts(t.get("completed_at"))
-                runs.append({"agent": a["name"], "model": u.get("model") or a.get("model") or "", "status": t["status"],
+                runtime = runtimes.get(a.get("runtime_id") or "") or {}
+                runs.append({"agent": a["name"], "provider": runtime.get("provider") or a.get("provider") or "",
+                             "runtime": runtime.get("name") or "", "model": u.get("model") or a.get("model") or "", "status": t["status"],
                              "reason": t.get("failure_reason") or "", "created": t.get("created_at"),
                              "started": t.get("started_at"), "completed": t.get("completed_at"),
                              "minutes": round((e - s).total_seconds() / 60, 1) if s and e else "",
@@ -380,13 +703,61 @@ def src_antigravity():
     return out
 
 
-def codex_limits():
-    """Codex limits from its own app-server: `account/rateLimits/read` asks the server, no model call."""
-    p = subprocess.Popen(["codex", "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL, text=True)
+def discover_codex_cli():
+    """Prefer the user's active nvm CLI (which may be newer than a stale system package)."""
+    nvm = os.environ.get("NVM_DIR") or os.path.expanduser("~/.nvm")
     try:
-        for i, (method, params) in enumerate([("initialize", {"clientInfo": {"name": "quotaboard", "version": "1"}}),
-                                              ("initialized", None), ("account/read", {}), ("account/rateLimits/read", None)]):
+        version = open(os.path.join(nvm, "alias", "default"), encoding="utf-8").read().strip()
+        if re.fullmatch(r"v?\d+\.\d+\.\d+", version):
+            candidates = [version if version.startswith("v") else "v" + version]
+        else:
+            candidates = sorted((os.path.basename(path) for path in glob.glob(os.path.join(nvm, "versions", "node", "v*"))
+                                 if re.fullmatch(r"v\d+\.\d+\.\d+", os.path.basename(path))),
+                                key=lambda value: tuple(int(part) for part in value[1:].split(".")), reverse=True)
+        for candidate_version in candidates:
+            candidate = os.path.join(nvm, "versions", "node", candidate_version, "bin", "codex")
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                return candidate
+    except OSError:
+        pass
+    return shutil.which("codex") or ""
+
+
+def quota_source_settings():
+    raw = service_config().get("quota_sources") or {}
+    if not isinstance(raw, dict):
+        raw = {}
+    entry = lambda provider: raw.get(provider) if isinstance(raw.get(provider), dict) else {}
+    codex = entry("codex")
+    copilot = entry("copilot")
+    notebooklm = entry("notebooklm")
+    codex_path = str(codex.get("command") or discover_codex_cli())
+    return {
+        "claude": {"enabled": bool(entry("claude").get("enabled", True))},
+        "codex": {"enabled": bool(codex.get("enabled", CFG.get("codex", True))), "command": codex_path},
+        "copilot": {"enabled": bool(copilot.get("enabled", CFG.get("copilot", True))), "command": shutil.which("gh") or ""},
+        "notebooklm": {"enabled": bool(notebooklm.get("enabled", True)), "command": shutil.which("notebooklm") or ""},
+        "openrouter": {"enabled": bool(entry("openrouter").get("enabled", CFG.get("openrouter", True)))},
+    }
+
+
+def quota_source_enabled(provider):
+    return quota_source_settings().get(provider, {}).get("enabled", True)
+
+
+def codex_limits(cli_path=None):
+    """Read the signed-in Codex CLI's limits without making a model call or reading its credentials."""
+    binary = cli_path or discover_codex_cli()
+    if not binary or not os.path.isfile(binary):
+        raise RuntimeError("Codex CLI executable was not found. Choose its path in Settings → Usage.")
+    stderr_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+    p = subprocess.Popen([binary, "app-server", "--listen", "stdio://"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=stderr_file, text=True)
+    got, protocol_errors = {}, []
+    try:
+        messages = [("initialize", {"clientInfo": {"name": "quotaboard", "version": "1"}}),
+                    ("initialized", None), ("account/read", {}), ("account/rateLimits/read", None)]
+        for i, (method, params) in enumerate(messages):
             msg = {"jsonrpc": "2.0", "method": method}
             if method != "initialized":
                 msg["id"] = i
@@ -394,20 +765,36 @@ def codex_limits():
                 msg["params"] = params
             p.stdin.write(json.dumps(msg) + "\n")
         p.stdin.flush()
-        got, end = {}, time.time() + 40
-        while time.time() < end and len(got) < 2:
-            if select.select([p.stdout], [], [], 1)[0]:
+        # account/read can be delayed or omitted by app-server; quota refresh only depends on id 3.
+        end = time.time() + 12
+        while time.time() < end and 3 not in got:
+            if select.select([p.stdout], [], [], .5)[0]:
                 line = p.stdout.readline()
                 if not line:
                     break
-                o = json.loads(line)
-                if o.get("id") in (2, 3):
-                    got[o["id"]] = o.get("result") or {}
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError:
+                    protocol_errors.append(line.strip()[:300])
+                    continue
+                if message.get("id") in (2, 3):
+                    got[message["id"]] = message
     finally:
-        p.kill()
-    acc, lim = (got.get(2) or {}).get("account") or {}, (got.get(3) or {}).get("rateLimits") or {}
+        if p.poll() is None:
+            p.kill()
+        p.wait(timeout=2)
+    acc_msg, limit_msg = got.get(2) or {}, got.get(3) or {}
+    if limit_msg.get("error"):
+        raise RuntimeError(f"Codex app-server rate-limit read failed: {limit_msg['error'].get('message') or limit_msg['error']}")
+    acc = (acc_msg.get("result") or {}).get("account") or {}
+    lim = (limit_msg.get("result") or {}).get("rateLimits") or {}
     if not lim:
-        raise RuntimeError("could not read Codex limits (not signed in?)")
+        stderr_file.seek(0)
+        detail = stderr_file.read()[-2500:].strip()
+        detail = detail or "\n".join(protocol_errors[-5:])
+        stderr_file.close()
+        raise RuntimeError("Codex app-server did not return rate limits." + (f" Details: {detail}" if detail else ""))
+    stderr_file.close()
     rows = []
     for key in ("primary", "secondary"):
         w = lim.get(key)
@@ -417,7 +804,123 @@ def codex_limits():
             rows.append({"window": name, "left": 100 - (w.get("usedPercent") or 0),
                          "reset": datetime.fromtimestamp(w["resetsAt"], timezone.utc).isoformat() if w.get("resetsAt") else ""})
     return {"account": (acc.get("email") or "").split("@")[0], "plan": lim.get("planType") or acc.get("planType"),
-            "rows": rows}
+            "rows": rows, "cli_path": binary}
+
+
+def copilot_limits():
+    """Read this user's Copilot premium-interaction balance through their local GitHub CLI login."""
+    gh = shutil.which("gh")
+    if not gh:
+        raise RuntimeError("GitHub CLI (gh) was not found on PATH.")
+    d = json.loads(sh([gh, "api", "/copilot_internal/user"], timeout=40))
+    pi = (d.get("quota_snapshots") or {}).get("premium_interactions") or {}
+    if not pi:
+        raise RuntimeError("GitHub returned no premium_interactions quota for this account.")
+    limit = pi.get("entitlement") or 0
+    remaining = pi.get("remaining")
+    left = 100 if pi.get("unlimited") else pi.get("percent_remaining")
+    if left is None and limit:
+        left = round(100 * (remaining or 0) / limit, 1)
+    reset = d.get("quota_reset_date_utc") or ""
+    snapshots = d.get("quota_snapshots") or {}
+    allowances = []
+    for kind in ("chat", "completions"):
+        quota = snapshots.get(kind)
+        if isinstance(quota, dict):
+            allowances.append({"kind": kind, "unlimited": bool(quota.get("unlimited")),
+                               "remaining": quota.get("remaining"), "limit": quota.get("entitlement"),
+                               "left": quota.get("percent_remaining")})
+    return {"plan": d.get("copilot_plan") or "", "sku": d.get("access_type_sku") or "",
+            "rows": [{"kind": "premium_interactions", "window": "monthly", "left": left,
+                      "remaining": remaining, "limit": limit, "unlimited": bool(pi.get("unlimited")),
+                      "reset": ts(reset).isoformat() if reset else ""}], "allowances": allowances}
+
+
+def notebooklm_limits():
+    """Read live NotebookLM account windows and per-action capacity from its local CLI."""
+    binary = shutil.which("notebooklm")
+    if not binary:
+        raise RuntimeError("NotebookLM CLI was not found on PATH.")
+    d = json.loads(sh([binary, "usage", "--json"], timeout=35))
+    if d.get("available") is False or d.get("enabled") is False:
+        raise RuntimeError("NotebookLM usage is unavailable for the active local profile.")
+    rows = []
+    for window in d.get("windows") or []:
+        kind = str(window.get("kind") or "")
+        left = window.get("remaining_percent")
+        if kind not in ("five_hour", "weekly") or not isinstance(left, (int, float)):
+            continue
+        rows.append({"window": "5h" if kind == "five_hour" else "weekly",
+                     "kind": kind, "left": max(0, min(100, float(left))),
+                     "used": max(0, min(100, float(window.get("used_percent", 100-left)))),
+                     "reset": window.get("resets_at") or ""})
+    if not rows:
+        raise RuntimeError("NotebookLM CLI returned no supported usage windows.")
+    actions = []
+    for action in d.get("actions") or []:
+        cost = action.get("estimated_cost_percent")
+        actions.append({"kind": action.get("kind") or "", "code": action.get("code"),
+                        "available": action.get("has_sufficient_quota"),
+                        "cost_percent": float(cost) if isinstance(cost, (int, float)) else None,
+                        "cost_tier": action.get("cost_tier") or ""})
+    return {"rows": rows, "actions": actions, "available": d.get("available", True),
+            "active_window": d.get("active_window") or "", "method": "NotebookLM CLI"}
+
+
+def elevenlabs_details(data):
+    """Normalize subscription rights exposed by the ElevenLabs subscription response."""
+    allowances = []
+    for kind, label, used_key, limit_key in (
+        ("voice_slots", "voice slots", "voice_slots_used", "voice_limit"),
+        ("professional_voice_slots", "professional voice slots", "professional_voice_slots_used_in_workspace", "professional_voice_limit"),
+        ("voice_add_edits", "voice add/edit operations", "voice_add_edit_counter", "max_voice_add_edits"),
+    ):
+        used, limit = data.get(used_key), data.get(limit_key)
+        if isinstance(used, (int, float)) or isinstance(limit, (int, float)):
+            allowances.append({"kind": kind, "label": label, "used": used, "limit": limit,
+                               "remaining": max(0, limit-used) if isinstance(used,(int,float)) and isinstance(limit,(int,float)) else None,
+                               "period": "plan", "source": "subscription"})
+    entitlements = []
+    for kind, key in (("instant_voice_cloning", "can_use_instant_voice_cloning"),
+                      ("professional_voice_cloning", "can_use_professional_voice_cloning"),
+                      ("extend_voice_limit", "can_extend_voice_limit"),
+                      ("extend_character_limit", "can_extend_character_limit")):
+        if isinstance(data.get(key), bool):
+            entitlements.append({"kind": kind, "included": data[key], "source": "subscription"})
+    billing_period = str(data.get("billing_period") or "").lower()
+    billing_period = "year" if "annual" in billing_period or billing_period == "year" else "month" if "month" in billing_period else billing_period
+    return {"allowances": allowances, "entitlements": entitlements,
+            "billing_period": billing_period or None,
+            "character_refresh_period": data.get("character_refresh_period"),
+            "max_credit_limit_extension": data.get("max_credit_limit_extension"),
+            "voice_add_edit_counter": data.get("voice_add_edit_counter"),
+            "max_voice_add_edits": data.get("max_voice_add_edits"),
+            "professional_voice_slots_used_in_workspace": data.get("professional_voice_slots_used_in_workspace")}
+
+
+def monthly_reset_from_annual(renews_on, current=None):
+    """Estimate a monthly quota anniversary from an annual billing anniversary."""
+    if not renews_on:
+        return None
+    try:
+        anchor = ts(renews_on)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    current = current or now()
+    def target_month(year, month, day):
+        month_index = year * 12 + month - 1
+        year, month = divmod(month_index, 12)
+        month += 1
+        return anchor.replace(year=year, month=month, day=min(day, calendar.monthrange(year, month)[1]))
+    # Keep the annual anchor's original day when stepping through short months
+    # (e.g. Feb 28 must not turn a day-30 cycle into day 28 for the rest of year).
+    candidate = target_month(current.year, current.month, anchor.day)
+    if candidate <= current:
+        next_month = current.month + 1
+        next_year = current.year + (next_month > 12)
+        next_month = 1 if next_month > 12 else next_month
+        candidate = target_month(next_year, next_month, anchor.day)
+    return candidate.isoformat()
 
 
 OPENCODE_AUTH = os.path.expanduser("~/.local/share/opencode/auth.json")
@@ -456,10 +959,27 @@ def claude_plan():
 
 def src_quotas():
     out = {"claude": claude_plan()}
+    qs = quota_source_settings()
     jobs = []
-    if shutil.which("codex") and CFG.get("codex", True):
-        jobs.append(("codex", codex_limits))
-    if os.path.exists(OPENCODE_AUTH) and CFG.get("openrouter", True):
+    if not qs["codex"]["enabled"]:
+        out["codex"] = {"disabled": True, "cli_path": qs["codex"]["command"]}
+    elif qs["codex"]["command"]:
+        jobs.append(("codex", lambda: codex_limits(qs["codex"]["command"])))
+    if not qs["copilot"]["enabled"]:
+        out["copilot"] = {"disabled": True, "command": qs["copilot"]["command"]}
+    elif qs["copilot"]["command"]:
+        jobs.append(("copilot", copilot_limits))
+    else:
+        out["copilot"] = {"error": "GitHub CLI (gh) was not found on PATH."}
+    if not qs["notebooklm"]["enabled"]:
+        out["notebooklm"] = {"disabled": True, "command": qs["notebooklm"]["command"]}
+    elif qs["notebooklm"]["command"]:
+        jobs.append(("notebooklm", notebooklm_limits))
+    else:
+        out["notebooklm"] = {"error": "NotebookLM CLI was not found on PATH."}
+    if not qs["openrouter"]["enabled"]:
+        out["openrouter"] = {"disabled": True}
+    elif os.path.exists(OPENCODE_AUTH):
         try:
             if "openrouter" in json.load(open(OPENCODE_AUTH)):
                 jobs.append(("openrouter", openrouter_limits))
@@ -469,11 +989,19 @@ def src_quotas():
         try:
             out[name] = fn()
         except Exception as e:  # one provider failing must not hide the others
-            out[name] = {"error": f"{type(e).__name__}: {e}"[:200]}
+            out[name] = {"error": f"{type(e).__name__}: {e}"[:4000]}
+    if out.get("openrouter", {}).get("rows"):
+        for row in out["openrouter"]["rows"]:
+            if row.get("kind") == "free_requests" and not row.get("reset"):
+                n = now()
+                row["reset"] = (n.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).isoformat()
     readings = [(f"codex|{r['window']}", r["left"]) for r in (out.get("codex") or {}).get("rows", [])]
     readings += [(f"openrouter|{r['kind']}", r["left"]) for r in (out.get("openrouter") or {}).get("rows", [])]
+    readings += [(f"copilot|{r['window']}", r["left"]) for r in (out.get("copilot") or {}).get("rows", [])]
+    readings += [(f"notebooklm|{r['window']}", r["left"]) for r in (out.get("notebooklm") or {}).get("rows", [])]
     HIST.record(readings)
-    out["installed"] = {k: bool(shutil.which(k)) for k in ("claude", "codex", "opencode", "gemini", "agy", "ccusage", "multica")}
+    out["installed"] = {k: bool(discover_codex_cli()) if k == "codex" else bool(shutil.which(k))
+                         for k in ("claude", "codex", "opencode", "gemini", "agy", "ccusage", "multica", "notebooklm")}
     return out
 
 
@@ -496,8 +1024,203 @@ def save_service_config(d):
     os.chmod(SERVICE_CONFIG, 0o600)
 
 
+def claude_statusline_command():
+    return shlex.join([sys.executable, os.path.abspath(__file__), "--claude-statusline"])
+
+
+def claude_statusline_state():
+    try:
+        settings = json.load(open(CLAUDE_SETTINGS, encoding="utf-8"))
+        status = settings.get("statusLine") if isinstance(settings, dict) else None
+    except (OSError, ValueError):
+        status = None
+    if status is None:
+        return {"configured": False, "conflict": False}
+    owned = isinstance(status, dict) and status.get("command") == claude_statusline_command()
+    return {"configured": owned, "conflict": not owned}
+
+
+def read_claude_statusline():
+    try:
+        d = json.load(open(CLAUDE_STATUSLINE_DATA, encoding="utf-8"))
+        captured = ts(d.get("captured_at"))
+        if not captured or now() - captured > timedelta(hours=12):
+            return None
+        out = {"captured_at": captured.isoformat()}
+        for key in ("five_hour", "weekly"):
+            row = d.get(key)
+            if not isinstance(row, dict):
+                continue
+            used = row.get("used")
+            if isinstance(used, (int, float)) and 0 <= used <= 100:
+                reset = row.get("reset")
+                try:
+                    reset = ts(reset).isoformat() if reset and ts(reset) > now() else None
+                except (TypeError, ValueError, OverflowError):
+                    reset = None
+                out[key] = {"used": used, "left": 100 - used, "reset": reset}
+        return out if len(out) > 1 else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def write_claude_statusline_payload(raw):
+    """Persist only the documented quota window fields; never retain session or prompt metadata."""
+    doc = json.loads(raw or "{}")
+    limits = doc.get("rate_limits") if isinstance(doc, dict) else None
+    limits = limits if isinstance(limits, dict) else {}
+    out = {"captured_at": now().isoformat()}
+    for key, source in (("five_hour", "five_hour"), ("weekly", "seven_day")):
+        row = limits.get(source)
+        used = row.get("used_percentage") if isinstance(row, dict) else None
+        if isinstance(used, (int, float)) and 0 <= used <= 100:
+            reset = row.get("resets_at")
+            if isinstance(reset, (int, float)):
+                reset = datetime.fromtimestamp(reset, timezone.utc).isoformat()
+            elif isinstance(reset, str):
+                try:
+                    reset = ts(reset).isoformat()
+                except (TypeError, ValueError, OverflowError):
+                    reset = None
+            else:
+                reset = None
+            out[key] = {"used": used, "reset": reset}
+    if len(out) == 1:
+        return None
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    tmp = CLAUDE_STATUSLINE_DATA + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, CLAUDE_STATUSLINE_DATA)
+    os.chmod(CLAUDE_STATUSLINE_DATA, 0o600)
+    return out
+
+
+def claude_statusline_main():
+    if not quota_source_settings()["claude"]["enabled"]:
+        print("Claude")
+        return
+    try:
+        reading = write_claude_statusline_payload(sys.stdin.read())
+    except (ValueError, TypeError, OSError):
+        reading = None
+    if not reading:
+        print("Claude · kota verisi bekleniyor")
+        return
+    pieces = ["Claude"]
+    if reading.get("five_hour"):
+        pieces.append(f"5h {round(reading['five_hour']['used'])}%")
+    if reading.get("weekly"):
+        pieces.append(f"7d {round(reading['weekly']['used'])}%")
+    print(" · ".join(pieces))
+
+
+def act_claude_statusline(body):
+    enabled = bool(body.get("enabled"))
+    try:
+        with open(CLAUDE_SETTINGS, encoding="utf-8") as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError) as e:
+        raise ValueError(f"Could not read Claude Code settings: {e}")
+    if not isinstance(settings, dict):
+        raise ValueError("Claude Code settings must be a JSON object.")
+    current = settings.get("statusLine")
+    command = claude_statusline_command()
+    owned = isinstance(current, dict) and current.get("command") == command
+    if enabled:
+        if current is not None and not owned:
+            raise ValueError("An existing Claude Code statusline is configured. QuotaBoard left it unchanged.")
+        settings["statusLine"] = {"type": "command", "command": command, "padding": 0}
+        os.makedirs(os.path.dirname(CLAUDE_SETTINGS), mode=0o700, exist_ok=True)
+        tmp = CLAUDE_SETTINGS + ".quotaboard.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(settings, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp, CLAUDE_SETTINGS)
+        os.chmod(CLAUDE_SETTINGS, 0o600)
+        return {"message": "Claude Code quota statusline connected. It will report after the next Claude Code response."}
+    if current is not None and not owned:
+        raise ValueError("The current Claude Code statusline is not managed by QuotaBoard; it was left unchanged.")
+    if owned:
+        settings.pop("statusLine", None)
+        tmp = CLAUDE_SETTINGS + ".quotaboard.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(settings, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp, CLAUDE_SETTINGS)
+        os.chmod(CLAUDE_SETTINGS, 0o600)
+    try:
+        os.unlink(CLAUDE_STATUSLINE_DATA)
+    except FileNotFoundError:
+        pass
+    return {"message": "Claude Code quota statusline disconnected."}
+
+
 def service_key(name, env):
     return service_config().get("credentials", {}).get(name) or os.environ.get(env) or ""
+
+
+def quota_sources_view(v):
+    settings = quota_source_settings()
+    quotas = v.get("quotas") or {}
+    codex = quotas.get("codex") or {}
+    copilot = quotas.get("copilot") or {}
+    notebooklm = quotas.get("notebooklm") or {}
+    openrouter = quotas.get("openrouter") or {}
+    auth_available = False
+    try:
+        auth_available = "openrouter" in json.load(open(OPENCODE_AUTH, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    claude_line = claude_statusline_state()
+    claude_line["reading"] = read_claude_statusline()
+    return {
+        "claude": {"enabled": settings["claude"]["enabled"], "available": bool((quotas.get("installed") or {}).get("claude")),
+                   "source": v.get("sources", {}).get("blocks") or {}, "method": "Claude Code statusline + ccusage",
+                   "statusline": claude_line},
+        "codex": {"enabled": settings["codex"]["enabled"], "available": bool(settings["codex"]["command"]),
+                  "command": settings["codex"]["command"], "connected": bool(codex.get("rows")),
+                  "plan": codex.get("plan"), "error": codex.get("error"), "method": "Codex CLI app-server"},
+        "copilot": {"enabled": settings["copilot"]["enabled"], "available": bool(settings["copilot"]["command"]),
+                    "command": settings["copilot"]["command"], "connected": bool(copilot.get("rows")),
+                    "plan": copilot.get("plan"), "error": copilot.get("error"), "method": "GitHub CLI local sign-in"},
+        "notebooklm": {"enabled": settings["notebooklm"]["enabled"], "available": bool(settings["notebooklm"]["command"]),
+                       "command": settings["notebooklm"]["command"], "connected": bool(notebooklm.get("rows")),
+                       "error": notebooklm.get("error"), "method": "NotebookLM local CLI"},
+        "openrouter": {"enabled": settings["openrouter"]["enabled"], "available": auth_available,
+                       "connected": bool(openrouter.get("rows")), "error": openrouter.get("error"),
+                       "method": "OpenCode local sign-in"},
+    }
+
+
+def act_quota_source(body):
+    provider = str(body.get("provider") or "")
+    if provider not in ("claude", "codex", "copilot", "openrouter", "notebooklm"):
+        raise ValueError("Choose a supported local quota source.")
+    cfg = service_config()
+    entries = cfg.setdefault("quota_sources", {})
+    if not isinstance(entries, dict):
+        entries = cfg["quota_sources"] = {}
+    entry = entries.setdefault(provider, {})
+    if not isinstance(entry, dict):
+        entry = entries[provider] = {}
+    if "enabled" in body:
+        entry["enabled"] = bool(body["enabled"])
+    if provider == "codex" and "command" in body:
+        entry["command"] = parse_cli_executable(body.get("command"))
+    save_service_config(cfg)
+    if provider == "claude":
+        for name in ("blocks", "daily", "scan", "quotas"):
+            NEXT[name] = 0
+    else:
+        refresh("quotas", src_quotas)
+    return {"message": f"{provider.title()} local quota source saved."}
 
 
 def provider_login_pending(provider):
@@ -714,7 +1437,7 @@ def custom_api_services(config):
             fields.update(status="connected", at=now().isoformat(timespec="seconds"))
         except Exception as e:
             code = getattr(e, "code", None)
-            fields.update(status="error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
+            fields.update(status="error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:4000],
                           at=now().isoformat(timespec="seconds"))
         status = fields.pop("status")
         out.append(service_item(ident, name, status, **fields))
@@ -803,7 +1526,7 @@ def src_services():
                                     auto_reload=(d.get("auto_reload") or {}).get("state"), rates=d.get("rates", {}).get("meters", []),
                                     activity=activity))
         except Exception as e:
-            out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "error", error=f"{type(e).__name__}: {e}"[:180]))
+            out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "error", error=f"{type(e).__name__}: {e}"[:4000]))
     else:
         out.append(service_item("tinyfish", service_display_name(cfg, "tinyfish", "TinyFish"), "unavailable", unit="USD"))
 
@@ -858,6 +1581,7 @@ def src_services():
                                     unit="characters", reset_at=datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat()
                                     if d.get("next_character_count_reset_unix") else None,
                                     overage=(d.get("current_overage") or {}).get("amount"), method=method,
+                                    **elevenlabs_details(d),
                                     cli_available=cli_available, cli_logged=method == "cli", preference=pref,
                                     login_pending=login_pending,
                                     api_key_saved=api_key_saved,
@@ -879,7 +1603,7 @@ def src_services():
         code = getattr(e, "code", None)
         status = "needs_auth" if isinstance(e, PermissionError) else "error"
         out.append(service_item("elevenlabs", service_display_name(cfg, "elevenlabs", "ElevenLabs"), status,
-                                error=f"HTTP {code}" if code else error_message[:180] if status == "error" else None,
+                                error=f"HTTP {code}" if code else error_message[:4000] if status == "error" else None,
                                 cli_available=cli_available, cli_logged=False, preference=pref,
                                 login_pending=login_pending,
                                 api_key_saved=api_key_saved,
@@ -944,7 +1668,7 @@ def src_services():
                                         preference=pref, at=d.get("generated_at") or now().isoformat()))
             except Exception as e:
                 code = getattr(e, "code", None)
-                out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:180],
+                out.append(service_item("higgsfield", service_display_name(cfg, "higgsfield", "Higgsfield"), "error", error=f"HTTP {code}" if code else f"{type(e).__name__}: {e}"[:4000],
                                         api_key_saved=api_key_saved, cli_available=cli_available, preference=pref,
                                         unit="credits / 30 d"))
     elif cli_selected and not cli_available:
@@ -981,12 +1705,39 @@ def src_services():
             d = envelope["data"]
             limit, used = d.get("monthly_limit"), d.get("monthly_usage")
             total_left = d.get("total_credits_left", d.get("credits"))
+            period = str(d.get("period") or "").lower()
+            renewal = d.get("renews_on")
+            reset_at = monthly_reset_from_annual(renewal) if period == "year" else renewal
+            download = d.get("download_usage") if isinstance(d.get("download_usage"), dict) else {}
+            download_limit = download.get("current_period_downloads_limit")
+            download_used = download.get("current_period_downloads_used")
+            allowances = []
+            if isinstance(download_limit, (int, float)) and isinstance(download_used, (int, float)):
+                allowances.append({"kind": "monthly_downloads", "used": download_used, "limit": download_limit,
+                                   "remaining": max(0, download_limit-download_used), "unit": "downloads",
+                                   "period": "monthly", "reset_at": reset_at, "reset_estimated": period == "year", "source": "cli"})
+            extra_downloads = download.get("additional_download_remaining")
+            if isinstance(extra_downloads, (int, float)):
+                allowances.append({"kind": "purchased_downloads", "remaining": extra_downloads,
+                                   "unit": "downloads", "period": "purchased", "source": "cli"})
+            plan_data = d.get("plan") if isinstance(d.get("plan"), dict) else {}
+            raw_features = plan_data.get("accessible_features") or plan_data.get("usage_plan_features") or []
+            entitlements = [{"kind": str(item.get("name")), "included": True, "source": "cli"}
+                            for item in raw_features if isinstance(item, dict) and item.get("name")]
+            models = [{"kind": "model", "name": str(item.get("name")), "included": True, "source": "cli"}
+                      for item in d.get("models", []) if isinstance(item, dict) and item.get("name") and item.get("can_use")]
+            plan_entitlements = (PROVIDERS_BY_ID.get("suno", {}).get("plan_entitlements") or {}).get(
+                str(plan_data.get("plan_key") or "").lower(), [])
+            entitlements.extend(dict(item, included=True) for item in plan_entitlements if isinstance(item, dict) and item.get("kind"))
             out.append(service_item("suno", service_display_name(cfg, "suno", "Suno"), "connected", kind="credits",
                                     balance=total_left, remaining=max(0, limit - used) if isinstance(limit, int) and isinstance(used, int) and limit > 0 else None,
                                     limit=limit if isinstance(limit, int) and limit > 0 else None,
                                     used=used if isinstance(limit, int) and isinstance(used, int) and limit > 0 else None,
-                                    plan=(d.get("plan") or {}).get("name") if isinstance(d.get("plan"), dict) else d.get("plan"),
-                                    reset_at=d.get("renews_on"), unit="credits", currency="credits", method="cli",
+                                    plan=plan_data.get("name") or d.get("plan"),
+                                    reset_at=reset_at, reset_estimated=bool(period == "year" and reset_at),
+                                    renewal=renewal if period == "year" else None, billing_period=period,
+                                    allowances=allowances, entitlements=entitlements + models,
+                                    unit="credits", currency="credits", method="cli",
                                     cli_available=True, cli_logged=True, preference=suno_pref,
                                     login_pending=suno_login_pending, at=now().isoformat(timespec="seconds")))
         except Exception as e:
@@ -1004,7 +1755,7 @@ def src_services():
                 out.append(manual)
             else:
                 out.append(service_item("suno", service_display_name(cfg, "suno", "Suno"), "needs_auth" if needs_auth else "error",
-                                        kind="credits", unit="credits", error=None if needs_auth else error_message[:180],
+                                        kind="credits", unit="credits", error=None if needs_auth else error_message[:4000],
                                         preference=suno_pref, cli_available=True, cli_logged=not needs_auth,
                                         login_pending=suno_login_pending, at=now().isoformat(timespec="seconds")))
 
@@ -1038,7 +1789,8 @@ def src_provider_accounts(config):
                 fields.update(kind="usage", plan=data.get("tier"), used=used, limit=limit,
                     remaining=max(0, limit-used) if isinstance(used,int) and isinstance(limit,int) else None,
                     unit="characters", reset_at=datetime.fromtimestamp(data["next_character_count_reset_unix"], timezone.utc).isoformat()
-                    if data.get("next_character_count_reset_unix") else None, overage=(data.get("current_overage") or {}).get("amount"))
+                    if data.get("next_character_count_reset_unix") else None, overage=(data.get("current_overage") or {}).get("amount"),
+                    **elevenlabs_details(data))
             else:
                 end=now(); start=end-timedelta(days=30); rows=[]; page=None; data={}
                 for _ in range(10):
@@ -1349,6 +2101,9 @@ def remind_quotas():
     for r in (q.get("codex") or {}).get("rows", []):
         if r.get("reset") and r.get("left") is not None:
             out.append({"id": f"codex|{r['window']}", "name": "Codex", "window": r["window"], "left": r["left"], "reset": r["reset"]})
+    for r in (q.get("copilot") or {}).get("rows", []):
+        if r.get("reset") and r.get("left") is not None:
+            out.append({"id": f"copilot|{r['window']}", "name": "Copilot", "window": r["window"], "left": r["left"], "reset": r["reset"]})
     for name, a in agy.items():
         for r in a.get("rows", []):
             left, w = pct_value(r["left"]), limit_name(r["limit"])
@@ -1609,6 +2364,8 @@ HIST = History()
 
 
 def src_scan():
+    if not quota_source_enabled("claude"):
+        return {"use": {}, "meta": {}}
     SCAN.run()
     return SCAN.snapshot()
 
@@ -1660,6 +2417,19 @@ def src_fallback():
     return d
 
 
+def src_local_jobs():
+    """Background jobs on this machine, from user-configured feeds. Each feed's command prints a JSON list of
+    {name, description, schedule, state (running|waiting|pending|error|off), detail, group}; nothing is assumed."""
+    out = []
+    for feed in CFG.get("local_jobs", []):
+        try:
+            rows = json.loads(sh([x(a) for a in feed["command"]], timeout=60))
+            out.append({"name": feed.get("name", ""), "items": rows if isinstance(rows, list) else []})
+        except Exception as e:  # one feed failing must not hide the others
+            out.append({"name": feed.get("name", ""), "items": [], "error": str(e)[:200]})
+    return out
+
+
 def src_stop_files():
     out = []
     for d in CFG.get("stop_files", []):
@@ -1681,8 +2451,10 @@ SOURCES = [("blocks", src_blocks, 60), ("scan", src_scan, 60), ("daily", src_dai
            ("agent_mcp", src_agent_mcp, 300),
            ("catalog", src_catalog, 6 * 3600),
            ("stop_files", src_stop_files, 30), ("reminders", src_reminders, 300)]
+if CFG.get("local_jobs"):
+    SOURCES.append(("local_jobs", src_local_jobs, 300))
 if CFG["antigravity"]:
-    SOURCES.append(("antigravity", src_antigravity, 300))
+    SOURCES.append(("antigravity", src_antigravity, 1800))  # 30 dk: Google agy CLI'nin dışarıdan sık sürülmesini istemiyor (4 Ara 2026)
 if CFG.get("multica"):
     SOURCES += [("multica", src_multica, 300), ("agents", src_agents, 30), ("issues", src_issues, 600)]
     if (CFG["multica"].get("fallback") or {}).get("status_command"):
@@ -1694,7 +2466,7 @@ def refresh(name, fn):
     try:
         put(name, fn())
     except Exception as e:
-        put(name, error=f"{type(e).__name__}: {e}"[:400])
+        put(name, error=f"{type(e).__name__}: {e}"[:4000])
 
 
 def collector(name, fn, every):
@@ -1848,8 +2620,8 @@ def view():
 
     run_rows = []
     for r in runs:
-        run_rows.append({**{k: r.get(k) for k in ("agent", "model", "status", "reason", "created", "started", "completed",
-                                                   "minutes", "task_id", "issue_key")},
+        run_rows.append({**{k: r.get(k) for k in ("agent", "provider", "runtime", "model", "status", "reason", "created", "started", "completed",
+                                                   "minutes", "task_id", "issue_key", "input", "output", "cache_read", "cache_write")},
                          "tokens": r["cache_read"] + r["cache_write"] + r["input"] + r["output"],
                          "issue_title": issues.get(r.get("issue_key") or "", {}).get("title", "")})
     run_rows.sort(key=lambda r: -r["tokens"])
@@ -1897,7 +2669,7 @@ def view():
            "by_kind": {k: {f: round(v, 2) if isinstance(v, float) else v for f, v in d.items()} for k, d in by_kind.items()},
            "models_today": {m: {"usd": round(v["usd"], 2), "tokens": v["tokens"]} for m, v in model_today.items()},
            "sessions": rows, "runs": run_rows, "live": live, "antigravity": D.get("antigravity") or {},
-           "quotas": D.get("quotas") or {}, "services": service_rows,
+           "quotas": D.get("quotas") or {}, "quota_sources": quota_sources_view({**D, "sources": sources}), "services": service_rows,
            "provider_catalog": PROVIDER_CATALOG, "local_clis": D.get("local_clis") or [],
            "provider_accounts": [{"id": a.get("id"), "provider": a.get("provider"), "name": a.get("name"),
                                   "method": a.get("method", "api"), "enabled": a.get("enabled", True), "credential_saved": bool(a.get("key"))}
@@ -1909,7 +2681,7 @@ def view():
                             "credential_saved": bool(a.get("key"))}
                            for a in service_config().get("api_connectors", []) if isinstance(a, dict)],
            "local_tools": local_tools_view(),
-           "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [],
+           "agent_mcp": D.get("agent_mcp") or {}, "agents": agents, "stop_files": D.get("stop_files") or [], "local_jobs": D.get("local_jobs") or [],
            "runtimes": {rt["name"]: {"provider": rt["provider"], "agents": runtime_agents.get(rt["name"], [])}
                         for rt in runtimes.values()},
            "multica": bool(CFG.get("multica")), "model_action": model_mode(), "sources": sources,
@@ -1917,6 +2689,7 @@ def view():
            "token_types": {span: {"tokens": d["tokens"], "usd": [round(u, 2) for u in d["usd"]]} for span, d in types.items()},
            "history": HIST.since(24 * 14),
            "options": {"catalog": catalog_for(agents, runs, D.get("catalog") or {})}}
+    out["jobs"] = job_accounting_view(out, price)
     out["fallback"] = fallback_view(D.get("fallback"), agents, runtimes, live, t_now)
     out["reminders"] = D.get("reminders")
     out["today_ccusage"] = next((d["usd"] for d in out["daily"] if d["day"] == today), None)
@@ -2562,10 +3335,12 @@ def act_fallback_chain(body):
 
 ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
+           "/api/claude/statusline": act_claude_statusline,
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,
            "/api/integration": act_service_integration, "/api/integration/mcp": act_agent_mcp,
            "/api/antigravity/accounts": act_antigravity_accounts, "/api/local-tools": act_local_tools,
-           "/api/local-cli": act_local_cli, "/api/custom-api": act_custom_api}
+           "/api/local-cli": act_local_cli, "/api/custom-api": act_custom_api,
+           "/api/jobs": act_jobs, "/api/quota-source": act_quota_source}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2595,6 +3370,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, html.encode(), "text/html; charset=utf-8")
         if self.path == "/api/data":
             return self.send(200, view())
+        if self.path == "/api/jobs/example":
+            return self.send(200, {"jsonl": open(JOB_EXAMPLE, encoding="utf-8").read()})
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -2616,6 +3393,34 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    if "--claude-statusline" in sys.argv:
+        claude_statusline_main()
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "jobs":
+        import argparse
+        parser = argparse.ArgumentParser(prog="quotaboard.py jobs", description="Record project-level usage locally.")
+        sub = parser.add_subparsers(dest="jobs_command", required=True)
+        imp = sub.add_parser("import", help="idempotently import a versioned JSONL file")
+        imp.add_argument("file", help="path or - for stdin")
+        ev = sub.add_parser("event", help="append an event JSONL record to an existing run")
+        ev.add_argument("file", help="path or - for stdin")
+        start = sub.add_parser("start", help="start a job run and print its run_id")
+        start.add_argument("--job-id", required=True); start.add_argument("--project", required=True)
+        start.add_argument("--workflow", default="ad-hoc"); start.add_argument("--name", default="Ad hoc")
+        start.add_argument("--multica-run-id", default="", help="exact Multica task ID to correlate")
+        done = sub.add_parser("complete", help="close a run")
+        done.add_argument("--run-id", required=True); done.add_argument("--status", choices=["completed", "failed", "cancelled", "in_review"], default="completed")
+        args = parser.parse_args(sys.argv[2:])
+        if args.jobs_command in ("import", "event"):
+            raw = sys.stdin.read() if args.file == "-" else open(args.file, encoding="utf-8").read()
+            print(json.dumps(_job_import_text(raw), ensure_ascii=False))
+        elif args.jobs_command == "start":
+            run = {"job_id": args.job_id, "project": args.project, "workflow_id": args.workflow,
+                   "workflow_name": args.name, "links": ({"multica_run_id": args.multica_run_id} if args.multica_run_id else {})}
+            print(json.dumps(act_jobs({"action": "start_run", "run": run}), ensure_ascii=False))
+        else:
+            print(json.dumps(act_jobs({"action": "complete_run", "run_id": args.run_id, "status": args.status}), ensure_ascii=False))
+        return
     if "--once" in sys.argv:
         collect_once()
         print(json.dumps(view(), ensure_ascii=False, indent=1, default=list))

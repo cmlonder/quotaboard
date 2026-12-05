@@ -22,7 +22,8 @@
   --heat-0: #eef1f6; --heat-1: #d3dcf6; --heat-2: #a6b8f0; --heat-3: #6f8ce8; --heat-4: #3d5afe; --heat-5: #2337b8;
   --shadow: 0 1px 0 rgba(14, 20, 32, .04), 0 1px 3px rgba(14, 20, 32, .05), 0 12px 32px -18px rgba(14, 20, 32, .22);
   --ring: 0 0 0 1px var(--rule);
-  --c-claude: #d0683c; --c-codex: #3a404b; --c-antigravity: #3d6ef0; --c-openrouter: #7c5ce0;
+  --c-claude: #d0683c; --c-codex: #3a404b; --c-antigravity: #3d6ef0; --c-openrouter: #7c5ce0; --c-notebooklm: #27806c;
+  --k-notebooklm: #27806c;
   --dry: rgba(208, 57, 44, .14);
   --sans: "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --num: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -42,7 +43,8 @@
     --t-input: #5b8cff; --t-output: #f07a45; --t-write: #2bc48a; --t-read: #d9a12a;
     --heat-0: #14171d; --heat-1: #1b2443; --heat-2: #24357a; --heat-3: #3550c4; --heat-4: #6a80ff; --heat-5: #b3bfff;
     --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 16px 40px -20px rgba(0, 0, 0, .8);
-    --c-claude: #f0895e; --c-codex: #c9ced8; --c-antigravity: #7ea1ff; --c-openrouter: #ae93ff;
+    --c-claude: #f0895e; --c-codex: #c9ced8; --c-antigravity: #7ea1ff; --c-openrouter: #ae93ff; --c-notebooklm: #55c7a8;
+    --k-notebooklm: #55c7a8;
     --dry: rgba(255, 107, 92, .16);
     color-scheme: dark;
   }
@@ -156,7 +158,7 @@ main:focus, main:focus-visible { outline: none; }
 .ptile .ic { width: 17px; height: 17px; vertical-align: 0; }
 .ptile.sm { width: 22px; height: 22px; border-radius: 6px; }
 .ptile.sm .ic { width: 13px; height: 13px; }
-.p-claude { --ph: var(--c-claude); } .p-codex { --ph: var(--c-codex); } .p-antigravity { --ph: var(--c-antigravity); } .p-openrouter { --ph: var(--c-openrouter); } .p-other { --ph: var(--ink-3); }
+.p-claude { --ph: var(--c-claude); } .p-codex { --ph: var(--c-codex); } .p-antigravity { --ph: var(--c-antigravity); } .p-openrouter { --ph: var(--c-openrouter); } .p-notebooklm { --ph: var(--c-notebooklm); } .p-other { --ph: var(--ink-3); }
 .go { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--pen-blue); text-decoration: none; border-radius: 5px; padding: 2px 2px 2px 6px; }
 .go:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -285,26 +287,46 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .hero-h { font-size: clamp(26px, 3.4vw, 40px); line-height: 1.08; font-weight: 640; letter-spacing: -0.035em; color: var(--ink); margin: 0; max-width: 20ch; text-wrap: balance; }
 .hero.is-bad .hero-h { background: none; }
 .hero-sub { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); max-width: 64ch; text-wrap: pretty; }
-.hero-sub b { color: var(--ink); font-weight: 600; } .hero-sub b.bad { color: var(--pen-red); }
+.hero-sub b { color: var(--ink); font-weight: 600; } .hero-sub b.bad { color: var(--amber); }
 .tally { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; }
-.tally li { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 9px; border-radius: 15px; font-size: 13px; color: var(--ink-2); background: var(--sheet); box-shadow: var(--ring); }
-.tally li b { font-size: 14px; font-weight: 600; color: var(--ink); }
-.tally li .ic { width: 15px; height: 15px; vertical-align: 0; }
+.tally-filter { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px 0 9px; border: 1px solid transparent; border-radius: 16px; font: 13px var(--sans); color: var(--ink-2); background: var(--sheet); box-shadow: var(--ring); cursor: pointer; transition: background .15s,border-color .15s,box-shadow .15s; }
+.tally-filter:hover { background: var(--paper-2); }
+.tally-filter[aria-pressed="true"] { border-color: color-mix(in srgb,var(--tally-accent) 45%,var(--rule)); background: color-mix(in srgb,var(--tally-accent) 9%,var(--sheet)); box-shadow: var(--ring),0 0 0 2px color-mix(in srgb,var(--tally-accent) 10%,transparent); }
+.tally-filter:focus-visible { outline:2px solid var(--tally-accent); outline-offset:2px; }
+.tally-filter b { font-size: 14px; font-weight: 650; color: var(--ink); font-variant-numeric:tabular-nums; }
+.tally-filter .ic { width: 15px; height: 15px; vertical-align: 0; }
 .tally .bad .ic { color: var(--pen-red); } .tally .warn .ic { color: var(--amber); } .tally .ok .ic { color: var(--green); } .tally .fb .ic { color: var(--pen-blue); }
-.next { display: grid; justify-items: end; text-align: right; gap: 2px; min-width: 210px; padding: 16px 20px; border-radius: var(--r); background: var(--sheet); box-shadow: var(--ring), var(--shadow); }
+.hero-cards { display:grid; grid-template-columns:repeat(2,minmax(210px,1fr)); gap:12px; align-self:stretch; }
+.next { position:relative; display: grid; justify-items: start; text-align: left; gap: 2px; min-width: 0; width:100%; max-width: 310px; padding: 16px 18px; border-radius: var(--r); background: var(--sheet); box-shadow: var(--ring), var(--shadow); }
 .next:empty { display: none; }
+.next.nx-reset { border-top:2px solid color-mix(in srgb,var(--green) 52%,var(--rule)); }
+.next.nx-runout { border-top:2px solid color-mix(in srgb,var(--amber) 62%,var(--rule)); background:color-mix(in srgb,var(--amber) 3%,var(--sheet)); }
+.next.nx-runout.is-urgent { border-top-color:color-mix(in srgb,var(--pen-red) 56%,var(--rule)); background:color-mix(in srgb,var(--pen-red) 3%,var(--sheet)); }
 .nx-k { font-size: 12px; font-weight: 560; color: var(--ink-3); }
 .nx-big { display: flex; align-items: baseline; gap: 3px; font-size: 44px; line-height: 1; font-weight: 500; color: var(--ink); margin: 4px 0 6px; }
 .nx-big small { font-size: 14px; color: var(--ink-3); font-family: var(--sans); margin-right: 6px; letter-spacing: 0; }
-.next.bad .nx-big b { color: var(--pen-red); }
+.next.nx-reset .nx-big b { color: var(--green); }
+.next.nx-runout .nx-big b { color: var(--amber); }
+.next.nx-runout.is-urgent .nx-big b { color: var(--pen-red); }
 .nx-t { font-size: 13px; color: var(--ink-2); max-width: 26ch; }
 .nx-at { font-size: 12px; color: var(--ink-3); }
+.nx-hint { margin-top:2px; color:var(--ink-3); font-size:11px; }
+.nx-after { width: 100%; display: grid; gap: 2px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); text-align: left; }
+.nx-after-k { color: var(--ink-3); font-size: 11px; }
+.nx-after b { color: var(--ink-2); font-size: 12px; font-weight: 560; }
+.nx-after small { color: var(--ink-3); font-size: 11px; }
+.rw-filter-state { display:flex; align-items:center; gap:10px; min-height:28px; padding:0 22px 8px; color:var(--ink-3); font-size:12px; }
+.rw-filter-state[hidden] { display:none; }
+.rw-filter-state button { border:0; background:none; padding:4px 0; color:var(--pen-blue); font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
 
-.runway { padding: 18px 0 12px; overflow: hidden; }
+.runway { position: relative; padding: 18px 0 12px; overflow: hidden; }
 .rw-head { display: flex; align-items: flex-start; gap: 16px; padding: 0 22px 10px; }
 .rw-title { flex: 1; min-width: 0; }
 .rw-title h2 { font-size: 15px; color: var(--ink); font-weight: 620; letter-spacing: -0.01em; }
 .rw-note { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.rw-controls { display: flex; align-items: center; gap: 10px; flex: none; }
+.rw-sort { display: flex; align-items: center; gap: 7px; color: var(--ink-3); font-size: 11.5px; }
+.rw-sort select { min-height: 34px; max-width: 170px; border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; background: var(--sheet); color: var(--ink-2); font: 12px var(--sans); }
 .rw-lanes { list-style: none; margin: 0; padding: 0; }
 .lane { position: relative; display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) 150px; gap: 0 18px; align-items: center; padding: 6px 22px; }
 .lane + .lane { border-top: 1px solid var(--rule); }
@@ -316,10 +338,11 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .lane-info:hover .ln b { color: var(--pen-blue); }
 .ln { display: grid; min-width: 0; line-height: 1.25; }
 .ln b { font-weight: 600; font-size: 14px; transition: color .15s; }
-.ln span { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln span { font-size: 12.5px; color: var(--ink-3); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .lane .tag { margin-left: auto; flex: none; font-size: 11px; font-weight: 560; color: var(--ink-2); padding: 2px 7px; border-radius: 6px; background: var(--paper-2); }
 .track { position: relative; height: 44px; border-radius: 8px; background: linear-gradient(90deg, var(--band), transparent var(--now)), transparent; }
 .track::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: var(--now); width: 1.5px; margin-left: -0.75px; background: var(--pen-blue); opacity: .55; z-index: 2; }
+.track .rw-crosshair { position:absolute; z-index:5; top:-7px; bottom:-7px; left:var(--hover-x); width:1px; background:var(--ink-2); opacity:.65; pointer-events:none; box-shadow:0 0 0 1px color-mix(in srgb,var(--sheet) 70%,transparent); }
 .lane:first-child .track::after { content: ""; position: absolute; top: -9px; left: var(--now); width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--pen-blue); box-shadow: 0 0 0 3px var(--wash-blue); z-index: 3; }
 .track > svg { position: absolute; inset: 2px 0; width: 100%; height: calc(100% - 4px); overflow: visible; }
 .track path, .track rect { vector-effect: non-scaling-stroke; }
@@ -329,17 +352,29 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .track .proj-a { fill: var(--ph); opacity: .06; }
 .track .dry { fill: var(--dry); }
 .track .refill { fill: none; stroke: var(--green); stroke-width: 1.25; stroke-dasharray: 2 3; opacity: .7; }
-.st-drain .track .proj, .st-empty .track .hist { stroke: var(--pen-red); }
+.st-drain .track .proj { stroke: var(--amber); }
+.st-empty .track .hist { stroke: var(--pen-red); }
 .mk { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px 0 5px; border-radius: 10px; font: 500 11px/1 var(--num); letter-spacing: -0.02em; white-space: nowrap; background: var(--sheet); box-shadow: var(--ring), 0 2px 6px -2px rgba(0,0,0,.18); color: var(--ink-2); }
 .mk .ic { width: 12px; height: 12px; vertical-align: 0; }
-.mk.m-reset .ic { color: var(--green); }
-.mk.m-empty { color: var(--pen-red); top: 10%; } .mk.m-empty .ic { color: var(--pen-red); }
-.mk.m-empty ~ .m-reset { top: 90%; }
+.mk.m-reset { top:90%; } .mk.m-reset .ic { color: var(--green); }
+.mk.m-empty { color: var(--amber); top: 10%; } .mk.m-empty .ic { color: var(--amber); }
 .mk.beyond { transform: translateY(-50%); }
 .mk.flip { transform: translate(-100%, -50%); }
 .lane-val { display: grid; justify-items: end; gap: 2px; text-align: right; line-height: 1.2; }
 .lane-val b { font-size: 20px; font-weight: 520; color: var(--ink); }
 .lane-val span { max-width: 150px; font-size: 12px; color: var(--ink-3); white-space: normal; overflow-wrap: anywhere; }
+.lane.quota-group { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) minmax(180px, 230px); }
+.lane.quota-group .lane-val { gap: 4px; }
+.lane-val .claude-values, .lane-val .claude-resets { display: grid; gap: 2px; max-width: 230px; }
+.lane-val .claude-value { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; max-width: none; color: var(--ink-2); white-space: nowrap; }
+.lane-val .claude-value b { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+.lane-val .claude-value small { font-size: 10px; color: var(--ink-3); }
+.lane-val .claude-resets > span { max-width: none; text-align: right; white-space: nowrap; }
+.cw-dot { display: inline-block; width: 12px; height: 2px; flex: none; border-radius: 2px; background: var(--ink-2); }
+.cw-dot.five_hour_est, .cw-dot.five_hour_app, .cw-dot.w_5h { background: var(--pen-blue); }
+.cw-dot.weekly { background: var(--green); }
+.cw-dot.weekly_model { background: var(--amber); }
+.claude-chart-key .cw-dot.weekly_model { background: repeating-linear-gradient(90deg,var(--amber) 0 2px,transparent 2px 4px); }
 .lane.service-lane .lane-val b { font-size: 14px; }
 .lane-val .bad { color: var(--pen-red); font-weight: 560; } .lane-val .warn { color: var(--amber); font-weight: 560; } .lane-val .off { color: var(--ink-3); }
 .st-off .lane-val b { color: var(--ink-3); }
@@ -351,6 +386,20 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .facts-link { margin: 8px 2px 0; font-size: 12.5px; }
 .rw-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 22px 2px; margin-top: 4px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
 .rw-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.rw-legend button { display:inline-flex; align-items:center; gap:7px; min-height:30px; padding:4px 8px; border:1px solid var(--rule); border-radius:8px; background:var(--sheet); color:var(--ink-2); font:inherit; cursor:pointer; transition:opacity .15s,background .15s,border-color .15s; }
+.rw-legend button:hover { background:var(--paper); border-color:var(--rule-2); }
+.rw-legend button[aria-pressed="false"] { opacity:.48; text-decoration:line-through; }
+.rw-legend button:focus-visible { outline:2px solid var(--pen-blue); outline-offset:2px; }
+.rw-legend button .cw-dot { width:18px; height:3px; }
+.rw-tooltip { position:absolute; z-index:10; width:max-content; max-width:min(300px,calc(100% - 24px)); padding:10px 12px; border:1px solid var(--rule-2); border-radius:10px; background:var(--sheet); box-shadow:var(--shadow); color:var(--ink); font-size:12px; pointer-events:none; }
+.rw-tooltip[hidden] { display:none; }
+.rw-tip-time { font:600 12px var(--num); margin-bottom:7px; color:var(--ink-2); }
+.rw-tip-title { font-weight:650; margin-bottom:5px; }
+.rw-tip-row { display:grid; grid-template-columns:minmax(100px,1fr) auto; gap:12px; align-items:center; padding-top:4px; }
+.rw-tip-row + .rw-tip-row { border-top:1px solid var(--rule); margin-top:4px; }
+.rw-tip-name { display:flex; align-items:center; gap:6px; color:var(--ink-2); }
+.rw-tip-meta { grid-column:1/-1; color:var(--ink-3); font-size:11px; }
+.rw-tip-value { font:600 12px var(--num); }
 .rw-legend i { display: inline-block; width: 18px; height: 10px; border-radius: 2px; }
 .lg-hist { background: linear-gradient(var(--ink-2), var(--ink-2)) 0 1px / 100% 1.75px no-repeat, color-mix(in srgb, var(--ink-2) 14%, transparent); }
 .lg-proj { background: repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 8px) 0 50% / 100% 1.5px no-repeat; }
@@ -540,23 +589,83 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .sources { list-style: none; margin: 0; padding: 0; }
 .sources li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 13px; }
 .sources li span.e { grid-column: 1 / -1; font-size: 12px; color: var(--pen-red); }
-.service-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
-#service_cards .service-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.service-group + .service-group { margin-top: 22px; }
-.service-group h3 { margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+.quota-source-row { padding: 12px 0; border-top: 1px solid var(--rule); }
+.quota-source-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.quota-source-head .provider-glyph { flex: 0 0 30px; }
+.quota-source-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.quota-source-copy strong { font-size: 13px; font-weight: 600; }
+.quota-source-copy small { color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+.quota-source-body { margin: 9px 0 0 40px; display: grid; gap: 8px; }
+.quota-source-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quota-source-command { width: min(100%, 440px); min-height: 36px; border: 1px solid var(--rule-2); border-radius: 8px; padding: 7px 10px; color: var(--ink); background: var(--sheet); font: 12px/1.4 var(--sans); }
+.quota-source-error { margin-top: 6px; }
+.quota-source-error summary { cursor: pointer; color: var(--pen-red); font-size: 12px; }
+.quota-source-error pre, .source-error pre { max-height: 260px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-2); color: var(--ink-2); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.source-error { grid-column: 1 / -1; min-width: 0; }
+.source-error summary { cursor: pointer; color: var(--pen-red); font-size: 12px; }
+.q-error { grid-column: 1 / -1; margin-top: 2px; min-width: 0; }
+.q-error summary { cursor: pointer; color: var(--pen-red); font-size: 12px; }
+.q-error pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 9px 11px; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper-2); color: var(--ink-2); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.service-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+#service_cards.service-cards { display:flex; flex-direction:column; align-items:stretch; gap:22px; margin-top:14px; }
+.service-group { min-width:0; }
+.service-group h3 { display:flex; align-items:center; gap:10px; margin:0; padding-bottom:9px; border-bottom:1px solid var(--rule); font-size:13px; font-weight:620; color:var(--ink-2); }
+.service-group h3::after { content:""; height:1px; flex:1; background:linear-gradient(90deg,var(--rule),transparent); }
+.service-group .service-cards { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:14px; margin-top:12px; }
 .service-card { --service-accent: var(--pen-blue); min-width: 0; border: 1px solid var(--rule); border-radius: 13px; padding: 14px 15px; background: linear-gradient(145deg, color-mix(in srgb, var(--service-accent) 5%, var(--sheet)), var(--sheet) 68%); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 4%, transparent); }
 .service-card.kind-credits { --service-accent: var(--green); }
 .service-card.kind-usage { --service-accent: var(--pen-blue); }
 .service-card.kind-subscription { --service-accent: var(--amber); }
-.service-card .svc-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.service-group .service-card { display:flex; flex-direction:column; min-height:324px; padding:16px; }
+.service-group .svc-head { display:flex; justify-content:space-between; align-items:flex-start; min-height:48px; gap:10px; }
 .service-card .svc-ident { display:flex; align-items:center; gap:10px; min-width:0; }
 .service-card .svc-ident > div { min-width:0; }
 .service-card .service-mark { width:34px; height:34px; display:grid; place-items:center; flex:0 0 34px; border-radius:10px; color:var(--service-accent); background:color-mix(in srgb, var(--service-accent) 12%, var(--sheet)); }
 .service-card .service-mark .ic { width:18px; height:18px; }
-.service-card .svc-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; font-weight:620; color:var(--ink); }
-.service-card .svc-sub { color:var(--ink-3); font-size:11.5px; margin-top:3px; }
-.service-card .svc-val { font-size:22px; font-weight:620; letter-spacing:-.025em; margin-top:14px; color:var(--ink); }
-.service-card .svc-note { color:var(--ink-3); font-size:11.5px; margin-top:5px; overflow-wrap:anywhere; }
+.service-card .svc-name { display:block; max-width:100%; overflow-wrap:anywhere; font-size:13.5px; line-height:1.3; font-weight:620; color:var(--ink); }
+.service-card .svc-sub { color:var(--ink-3); font-size:11.5px; line-height:1.35; margin-top:3px; }
+.service-group .svc-metric { margin-top:10px; min-height:66px; }
+.service-group .svc-label { display:block; color:var(--ink-3); font-size:11.5px; }
+.service-card .svc-val { font-size:clamp(18px,1.45vw,21px); line-height:1.2; font-weight:620; letter-spacing:-.025em; margin-top:4px; color:var(--ink); overflow-wrap:anywhere; }
+.service-group .svc-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 12px; margin-top:auto; padding-top:12px; }
+.service-group .svc-meta > div { min-width:0; display:grid; align-content:start; gap:3px; }
+.service-group .svc-meta dt { color:var(--ink-3); font-size:10.5px; line-height:1.25; }
+.service-group .svc-meta dd { min-width:0; margin:0; color:var(--ink-2); font-size:11.5px; line-height:1.35; overflow-wrap:anywhere; }
+.service-group .svc-allowances { margin-top:11px; padding-top:9px; border-top:1px solid var(--rule); }
+.service-group .svc-allowances h4 { margin:0 0 7px; color:var(--ink-3); font-size:10.5px; line-height:1.3; font-weight:600; }
+.service-group .svc-allowances dl { display:grid; gap:6px; margin:0; }
+.service-group .svc-allowances dl > div { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; min-width:0; }
+.service-group .svc-allowances dt { min-width:0; color:var(--ink-2); font-size:11px; line-height:1.35; }
+.service-group .svc-allowances dt small { display:block; margin-top:2px; color:var(--ink-3); font-size:10px; }
+.service-group .svc-allowances dd { flex:0 0 auto; max-width:58%; margin:0; color:var(--ink); font:550 11px/1.4 var(--num); text-align:right; overflow-wrap:anywhere; }
+.service-group .svc-entitlements { margin-top:auto; padding-top:10px; }
+.service-group .svc-entitlements summary { min-height:30px; display:flex; align-items:center; gap:7px; cursor:pointer; list-style:none; color:var(--ink-2); font-size:11.5px; font-weight:560; }
+.service-group .svc-entitlements summary::-webkit-details-marker { display:none; }
+.service-group .svc-entitlements summary::before { content:""; width:6px; height:6px; flex:0 0 6px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(-45deg); transition:transform .16s ease; }
+.service-group .svc-entitlements[open] summary::before { transform:rotate(45deg) translate(-1px,-1px); }
+.service-group .svc-entitlements ul { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; margin:4px 0 0; padding:0; border-top:1px solid var(--rule); }
+.service-group .svc-entitlements li { display:flex; justify-content:space-between; gap:8px; min-width:0; padding:6px 0; border-bottom:1px solid var(--rule); color:var(--ink-2); font-size:10.5px; line-height:1.35; }
+.service-group .svc-entitlements li span { min-width:0; overflow-wrap:anywhere; }
+.service-group .svc-entitlements li small { display:block; margin-top:2px; color:var(--ink-3); font-size:9.5px; font-weight:450; }
+.service-group .svc-entitlements li b { flex:0 0 auto; color:var(--green); font-size:9.5px; font-weight:600; }
+.quota-actions { margin-top:12px; border-top:1px solid var(--rule); padding-top:9px; }
+.quota-actions > summary { cursor:pointer; color:var(--ink-2); font-size:12px; font-weight:560; }
+.quota-actions-scroll { max-height:300px; overflow:auto; margin-top:8px; border:1px solid var(--rule); border-radius:8px; }
+.quota-actions table { width:100%; border-collapse:collapse; font-size:11.5px; }
+.quota-actions th, .quota-actions td { padding:7px 9px; text-align:left; vertical-align:top; border-bottom:1px solid var(--rule); }
+.quota-actions thead { position:sticky; top:0; background:var(--paper-2); color:var(--ink-3); font-size:10.5px; }
+.quota-actions tbody th { max-width:190px; color:var(--ink-2); font-weight:550; overflow-wrap:anywhere; }
+.quota-actions tbody td { color:var(--ink-3); }
+.quota-actions tbody td.available { color:var(--green); }
+.quota-actions tbody td.blocked { color:var(--amber); }
+.quota-actions tr:last-child > * { border-bottom:0; }
+.service-group .svc-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
+.service-group .svc-stat { min-width:0; padding:8px 9px; border-radius:9px; background:color-mix(in srgb,var(--service-accent) 6%,var(--sheet)); }
+.service-group .svc-stat b { display:block; color:var(--ink); font:600 14px var(--num); }
+.service-group .svc-stat span { display:block; margin-top:3px; color:var(--ink-3); font-size:10.5px; line-height:1.3; }
+.service-group .svc-rates { margin-top:10px; border-top:1px solid var(--rule); padding-top:8px; }
+.service-group .svc-rates summary { color:var(--ink-3); font-size:11px; cursor:pointer; }
+.service-group .svc-rates p { margin:7px 0 0; color:var(--ink-2); font-size:11.5px; line-height:1.45; overflow-wrap:anywhere; }
 .service-card .svc-note.error { color:var(--pen-red); }
 .service-card .svc-meter { height:7px; margin-top:10px; background:color-mix(in srgb, var(--service-accent) 12%, var(--rule)); border-radius:7px; overflow:hidden; }
 .service-card .svc-meter i { display:block; height:100%; background:var(--service-accent); border-radius:inherit; }
@@ -564,6 +673,8 @@ h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .service-card .svc-cycle { display:flex; align-items:center; gap:6px; margin-top:11px; padding-top:9px; border-top:1px solid var(--rule); color:var(--ink-2); font-size:11.5px; }
 .service-card .svc-cycle .ic { width:14px; height:14px; color:var(--service-accent); flex:none; }
 .service-section-note { margin: -4px 0 2px; color:var(--ink-3); font-size:12px; line-height:1.5; }
+@media (max-width:1080px) { .service-group .service-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:680px) { .service-group .service-cards { grid-template-columns:minmax(0,1fr); gap:10px; } .service-group .service-card { min-height:0; } .service-group .svc-meta { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .svc-edit { border-top:1px solid var(--rule); margin-top:10px; padding-top:10px; }
 .svc-edit .fields { margin:8px 0 0; }
 .svc-edit input[type=password], .svc-edit input[type=text], .svc-edit input[type=number], .svc-edit input[type=date] { width: min(100%, 220px); }
@@ -749,6 +860,82 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
 .btn.busy::before { content: ""; width: 11px; height: 11px; margin-right: 7px; display: inline-block; vertical-align: -1px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 
 /* loading: rows hold their place until the first reading */
+.jobs-panel { padding-top: 16px; }
+.jobs-intro { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 18px; }
+.jobs-intro h3 { margin: 0; font-size: 19px; font-weight: 610; letter-spacing: -.02em; }
+.jobs-intro p { margin: 6px 0 0; max-width: 66ch; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.jobs-actions, .job-import-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.job-inline-form, .job-event-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 14px 0; border-block: 1px solid var(--rule); margin-bottom: 14px; }
+.job-inline-form label, .job-event-form label, .jobs-filter label { display: grid; gap: 5px; min-width: 125px; color: var(--ink-3); font-size: 11.5px; }
+.job-inline-form input, .job-event-form input, .job-event-form select, .jobs-filter select, .job-import textarea { min-height: 34px; border: 1px solid var(--rule-2); border-radius: 7px; padding: 6px 9px; color: var(--ink); background: var(--sheet); font: inherit; font-size: 13px; }
+.job-inline-form input { min-width: 150px; }
+.job-import { border-block: 1px solid var(--rule); margin: 0 0 16px; color: var(--ink-2); }
+.job-import summary, .job-entry summary { padding: 11px 0; color: var(--ink); font-size: 13px; font-weight: 560; cursor: pointer; }
+.job-import-body { display: grid; gap: 10px; padding-bottom: 14px; }
+.job-import-body p { margin: 0; color: var(--ink-3); font-size: 12px; }
+.job-import input[type=file] { max-width: min(100%, 360px); color: var(--ink-2); font-size: 12px; }
+.job-import textarea { width: 100%; font: 12px/1.5 var(--mono); resize: vertical; }
+.jobs-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 22px; padding: 13px 0 16px; border-bottom: 1px solid var(--rule-2); }
+.jobs-summary > div { min-width: 0; display: grid; gap: 4px; }
+.jobs-summary b { color: var(--ink); font-size: 18px; font-weight: 580; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jobs-summary span { color: var(--ink-3); font-size: 11.5px; }
+.jobs-filter { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 14px 0; }
+.jobs-filter label { min-width: 145px; }
+.jobs-filter label.search-wrap { min-width: 180px; flex: 1; }
+.jobs-filter .danger { margin-left: auto; }
+.jobs-list { border-top: 1px solid var(--rule-2); }
+.job-run { display: grid; width: 100%; grid-template-columns: minmax(200px, 1.35fr) minmax(110px, .75fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(120px, .9fr); align-items: center; gap: 14px; padding: 14px 8px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.job-run:hover, .job-run[aria-current="true"] { background: var(--band); }
+.job-run:focus-visible { outline-offset: -2px; border-radius: 5px; }
+.job-run-main b, .job-run-main span { display: block; }
+.job-run-main b { color: var(--ink); font-size: 13px; font-weight: 570; }
+.job-run-main span, .job-run-cell span { color: var(--ink-3); font-size: 11.5px; }
+.job-run-cell b { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.job-detail { padding: 20px 0 8px; border-bottom: 1px solid var(--rule-2); }
+.job-detail-head { display: flex; align-items: start; gap: 14px; justify-content: space-between; margin-bottom: 16px; }
+.job-detail-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.job-detail-head p { margin: 5px 0 0; color: var(--ink-3); font-size: 12px; }
+.job-coverage { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--paper-2); color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+.job-timeline { display: flex; gap: 0; overflow-x: auto; padding: 6px 0 18px; }
+.job-stage { position: relative; flex: 1 0 118px; min-width: 118px; padding: 18px 10px 0 0; border-top: 2px solid var(--rule-2); color: var(--ink-3); font-size: 11.5px; }
+.job-stage::before { content: ""; position: absolute; top: -5px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--rule-2); }
+.job-stage.has-data { border-color: var(--pen-blue); color: var(--ink); }
+.job-stage.has-data::before { background: var(--pen-blue); }
+.job-event-table { overflow-x: auto; }
+.job-event-table table { min-width: 960px; }
+.job-event-table .evidence-cell { min-width: 165px; white-space: normal; }
+.job-source { display: inline-flex; border-radius: 4px; padding: 2px 6px; color: var(--ink-2); background: var(--paper-2); font-size: 10.5px; white-space: nowrap; }
+.job-source.automatic { color: var(--pen-blue); }
+.job-source.unknown { color: var(--ink-3); }
+.job-entry { margin-top: 14px; border-top: 1px solid var(--rule); }
+.job-event-form { margin-bottom: 0; border: 0; }
+.job-event-form label { flex: 1 1 150px; }
+.job-event-form label.wide { flex-basis: 280px; }
+.job-event-form .job-form-actions { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; }
+.job-source-suggestions { margin: 12px 0; padding: 10px 0; border-block: 1px solid var(--rule); color: var(--ink-3); font-size: 12px; }
+.job-source-suggestions ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; padding: 0; list-style: none; }
+.job-source-suggestions li { border: 1px solid var(--rule); border-radius: 6px; padding: 4px 7px; }
+@media (max-width: 1000px) {
+  .job-run { grid-template-columns: minmax(180px, 1.4fr) minmax(110px, .8fr) minmax(120px, 1fr); }
+  .job-run-cell:nth-of-type(n+3) { display: none; }
+}
+@media (max-width: 680px) {
+  .jobs-intro { align-items: start; flex-direction: column; }
+  .jobs-actions { justify-content: flex-start; }
+  .jobs-summary { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .jobs-filter { align-items: stretch; }
+  .jobs-filter label, .jobs-filter label.search-wrap { min-width: calc(50% - 6px); }
+  .jobs-filter .danger { margin-left: 0; }
+  .job-run { grid-template-columns: minmax(0,1fr) auto; gap: 7px 12px; padding: 13px 4px; }
+  .job-run-main { grid-column: 1; }
+  .job-run-cell { grid-column: 1; }
+  .job-run-cell:nth-of-type(n+3) { display: block; }
+  .job-run-cell b { display: inline; margin-right: 6px; }
+  .job-run-cell span { display: inline; }
+  .job-run .btn { grid-column: 2; grid-row: 1 / span 4; }
+  .job-inline-form label { flex-basis: calc(50% - 8px); }
+  .job-inline-form button { width: 100%; }
+}
 .skel { height: 14px; border-radius: 4px; background: linear-gradient(90deg, var(--track) 0%, var(--paper-2) 50%, var(--track) 100%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; display: inline-block; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -772,8 +959,13 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
 }
 @media (max-width: 1180px) { .bento { grid-template-columns: 1fr 1fr; } .bento > :first-child { grid-column: 1 / -1; } }
 @media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; align-items:stretch; }
+  .hero-cards { width:100%; }
   .pair, .grid2, .grid3 { grid-template-columns: 1fr; }
   .lane { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 16px; }
+  .lane.quota-group { grid-template-columns: minmax(0, 1fr) auto; }
+  .lane.quota-group .lane-val { max-width: min(46vw, 190px); }
+  .lane-val .claude-resets > span { text-align: right; white-space: normal; }
   .lane .track { grid-column: 1 / -1; grid-row: 2; }
   .lane .lane-val { grid-column: 2; grid-row: 1; }
   .lane.axis { grid-template-columns: 1fr; padding-bottom: 0; } .lane.axis > span { display: none; }
@@ -823,6 +1015,12 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
   #v-settings .settings-nav .ic { width: 14px; height: 14px; flex-basis: 14px; }
   #v-settings .settings-panels > .set,
   #v-settings .settings-panels > .settings-group > .set { padding: 16px 16px 18px; }
+  #v-settings .quota-source-head { flex-wrap: wrap; }
+  #v-settings .quota-source-head > .badge { margin-left: 40px; }
+  #v-settings .quota-source-body { margin-left: 0; }
+  #v-settings .quota-source-actions { width: 100%; }
+  #v-settings .quota-source-actions .quota-source-copy { width: 100%; }
+  #v-settings .quota-source-command { box-sizing: border-box; width: 100%; }
   #v-settings .provider-setting-controls { margin-left: 0; }
   #v-settings .provider-setting-head { align-items: flex-start; }
   #v-settings .provider-setting-head .badge { white-space: normal; text-align: right; }
@@ -833,9 +1031,15 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
   #v-settings .mcp-client-row { grid-template-columns: minmax(0,1fr) auto; }
   #v-settings .mcp-client-row > .btn { grid-column: 2; }
   .hero { grid-template-columns: 1fr; gap: 14px; padding-top: 4px; }
-  .next { justify-items: start; text-align: left; min-width: 0; }
+  .hero-cards { grid-template-columns:minmax(0,1fr); }
+  .next { justify-items: start; text-align: left; min-width: 0; max-width: none; }
   .nx-big { font-size: 36px; }
   .rw-head { flex-direction: column; gap: 10px; }
+  .rw-filter-state { padding-left:16px; padding-right:16px; }
+  .rw-controls { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+  .rw-sort { flex: 1 1 100%; min-width: 0; justify-content: space-between; }
+  .rw-sort select { width: min(170px, calc(100% - 52px)); max-width: 170px; }
+  #rw_span { align-self: flex-start; }
   .bento { grid-template-columns: 1fr; }
   .lg-note { margin-left: 0; }
   .lane .tag { display: none; }
@@ -934,6 +1138,7 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
     <symbol id="p-codex" viewBox="0 0 16 16"><path d="m3.5 5 3 3-3 3M8.5 11.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="p-antigravity" viewBox="0 0 16 16"><path d="M8 13.5V4M4.5 7.5 8 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 13.5a8 3 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".6"/></symbol>
     <symbol id="p-openrouter" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.7" fill="currentColor"/><circle cx="12.5" cy="3.8" r="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12.5" cy="12.2" r="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8h2.3c1.5 0 1.7-4.2 3.5-4.2M7.5 8c1.5 0 1.7 4.2 3.5 4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="p-notebooklm" viewBox="0 0 16 16"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.2M3 4.5h-1M3 7.5h-1M3 10.5h-1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
@@ -979,15 +1184,16 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
             <p class="hero-sub" id="hero_sub"><span class="skel" style="width:min(420px,70%)"></span></p>
             <ul class="tally" id="tally"></ul>
           </div>
-          <div class="next" id="next"></div>
+          <div class="hero-cards"><div class="next nx-runout" id="next_depletion"></div><div class="next nx-reset" id="next"></div></div>
         </header>
         <ul class="attention" id="attention"></ul>
 
         <section class="card runway" aria-labelledby="h_runway">
           <div class="rw-head">
             <div class="rw-title"><h2 id="h_runway" data-i="rw_title"></h2><p class="rw-note" data-i="rw_note"></p></div>
-            <div class="seg" id="rw_span" role="group"><button type="button" data-sp="48" data-i="rw_48"></button><button type="button" data-sp="168" data-i="rw_168"></button></div>
+            <div class="rw-controls"><label class="rw-sort"><span data-i="rw_sort_label"></span><select id="rw_sort"><option value="urgency" data-i="rw_sort_urgency"></option><option value="reset" data-i="rw_sort_reset"></option><option value="soon" data-i="rw_sort_soon"></option><option value="remaining" data-i="rw_sort_remaining"></option></select></label><div class="seg" id="rw_span" role="group"><button type="button" data-sp="48" data-i="rw_48"></button><button type="button" data-sp="168" data-i="rw_168"></button></div></div>
           </div>
+          <div class="rw-filter-state" id="rw_filter_state" hidden aria-live="polite"></div>
           <div class="lane axis" aria-hidden="true"><span></span><div class="rw-axis" id="rw_axis"></div><span></span></div>
           <ol class="rw-lanes" id="rw_lanes">
             <li class="lane skel-lane"><span class="skel" style="width:70%"></span><span class="skel" style="height:30px;width:100%"></span><span class="skel" style="width:60%"></span></li>
@@ -997,6 +1203,7 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
             <li class="lane skel-lane"><span class="skel" style="width:70%"></span><span class="skel" style="height:30px;width:100%"></span><span class="skel" style="width:60%"></span></li>
           </ol>
           <div class="rw-legend" id="rw_legend"></div>
+          <div class="rw-tooltip" id="rw_tooltip" role="status" aria-live="polite" hidden></div>
         </section>
 
         <div class="bento">
@@ -1058,6 +1265,7 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
           <div class="tabs" role="tablist" id="spend_tabs">
             <button role="tab" type="button" data-sub="summary" data-i="sub_summary"></button>
             <button role="tab" type="button" data-sub="sessions" data-i="tab_sessions"></button>
+            <button role="tab" type="button" data-sub="jobs" data-i="tab_jobs"></button>
           </div>
           <div class="filters" id="filters">
             <div class="seg" id="span" role="group"></div>
@@ -1086,6 +1294,22 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
           <div class="block" style="margin-top:38px"><div class="block-head"><h3 data-i="service_spending"></h3></div><div id="service_spend_table"></div></div>
         </div>
         <div class="panel" id="p-sessions"><div class="table-wrap" id="sessions"></div></div>
+        <div class="panel jobs-panel" id="p-jobs">
+          <div class="jobs-intro"><div><h3 data-i="jobs_heading"></h3><p data-i="jobs_intro"></p></div><div class="jobs-actions"><button class="btn" type="button" id="job_new_toggle" data-i="jobs_new"></button><button class="btn primary" type="button" id="job_import_toggle" data-i="jobs_import"></button><button class="btn" type="button" id="job_export" data-i="jobs_export"></button></div></div>
+          <form class="job-inline-form" id="job_new_form" hidden>
+            <label><span data-i="jobs_job_id"></span><input name="job_id" value="EP002" required maxlength="100"></label>
+            <label><span data-i="jobs_project"></span><input name="project" required maxlength="160"></label>
+            <label><span data-i="jobs_run_title"></span><input name="title" maxlength="180"></label>
+            <label><span data-i="jobs_workflow_id"></span><input name="workflow_id" value="children-short-video" maxlength="80"></label>
+            <button class="btn primary" type="submit" data-i="jobs_start_run"></button>
+          </form>
+          <details class="job-import" id="job_import_form"><summary data-i="jobs_import_summary"></summary><div class="job-import-body"><p data-i="jobs_import_help"></p><div class="job-import-actions"><input id="job_file" type="file" accept=".jsonl,.ndjson,.json,text/plain"><button class="btn" id="job_load_example" type="button" data-i="jobs_load_example"></button></div><textarea id="job_jsonl" rows="6" spellcheck="false" aria-label="JSONL"></textarea><div class="job-import-actions"><span class="muted" id="job_import_status"></span><button class="btn primary" type="button" id="job_import_submit" data-i="jobs_import_submit"></button></div></div></details>
+          <div class="jobs-summary" id="jobs_summary"></div>
+          <div class="jobs-filter"><label><span data-i="jobs_project_filter"></span><select id="jobs_project_filter"></select></label><label><span data-i="jobs_provider_filter"></span><select id="jobs_provider_filter"></select></label><label class="search-wrap"><span class="sr-only" data-i="jobs_search"></span><input class="search" id="jobs_search" type="search"></label><button class="btn danger" id="job_delete_example" type="button" data-i="jobs_delete_example"></button></div>
+          <div class="jobs-list" id="jobs_list"></div>
+          <section class="job-detail" id="job_detail" hidden></section>
+          <details class="job-entry" id="job_entry"><summary data-i="jobs_manual_entry"></summary><form id="job_event_form" class="job-event-form"></form></details>
+        </div>
       </section>
 
       <!-- ============ agents ============ -->
@@ -1148,6 +1372,11 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
             </form>
             <p class="set-help" id="cap_note"></p>
           </section>
+          <section class="card pane set" id="quota_sources_set" aria-labelledby="h_quota_sources">
+            <h3 id="h_quota_sources" data-i="quota_sources_title"></h3>
+            <p class="set-help" data-i="quota_sources_help"></p>
+            <div id="quota_source_list"></div>
+          </section>
           <section class="card pane set" id="reminders_set" aria-labelledby="h_remind">
             <h3 id="h_remind" data-i="rm_title"></h3>
             <p class="set-help" data-i="rm_help"></p>
@@ -1193,6 +1422,11 @@ dialog h3 { font-size: 16px; margin-bottom: 8px; }
           <section class="card pane set" id="switches_set" aria-labelledby="h_switches">
             <h3 id="h_switches" data-i="switches"></h3>
             <div id="switches"></div>
+          </section>
+          <section class="card pane set" id="local_jobs_set" aria-labelledby="h_local_jobs">
+            <h3 id="h_local_jobs" data-i="local_jobs"></h3>
+            <p class="set-help" data-i="local_jobs_help"></p>
+            <div id="local_jobs"></div>
           </section>
           </div>
           <section class="card pane set" id="keys_set" data-setting-panel="keyboard" aria-labelledby="h_keys">
@@ -1284,7 +1518,7 @@ const I18N = {
     cf_fb_restore_t: "Return {a} to its own model?", cf_fb_restore_sub: "A run already going keeps its model; the next one uses the agent's own.",
     cf_fb_chain_t: "Save {a}'s fallback chain?", cf_fb_chain_sub: "Writes the fallback line in the agent's file and commits it. Nothing goes to Multica; the watchdog reads it on its next turn.",
     restore: "Return to own model", move_now: "Move to {x} now",
-    agent_models: "Agent models", switches: "Stop switches", a_agent: "Agent", a_runtime: "Runtime", a_model: "Model", a_thinking: "Thinking",
+    agent_models: "Agent models", switches: "Stop switches", local_jobs: "Local jobs", local_jobs_help: "Scheduled and always-on jobs on this machine, from the feeds in the config (local_jobs).", lj_running: "running", lj_waiting: "scheduled", lj_pending: "change pending", lj_error: "needs a look", lj_off: "off", no_local_jobs: "None configured. Add local_jobs to the config: each entry is a command that prints a JSON list of jobs.", a_agent: "Agent", a_runtime: "Runtime", a_model: "Model", a_thinking: "Thinking",
     default_level: "default", apply: "Apply", no_agents_list: "No agents.",
     model_note_file: "Rewrites the agent's file, runs the push command, commits the file.", model_note_mx: "Runs multica agent update.",
     sw_running: "running", sw_stopped: "stopped {t}", sw_stop: "Stop", sw_start: "Start", no_switches: "None configured. Add stop_files to the config to pause a watchdog or scheduler from here.",
@@ -1296,7 +1530,7 @@ const I18N = {
     nothing_match: "Nothing matches these filters.", showing: "Showing {a} of {b}. Search to narrow it down.",
     updated: "updated {t}", unreachable: "server unreachable — is quotaboard running?",
     all_fresh: "all sources fresh", collecting: "collecting: {x}", not_readable: "{x} not readable",
-    src_blocks: "window", src_daily: "daily", src_scan: "sessions", src_quotas: "quotas", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "issues", src_agents: "agents", src_stop_files: "switches", src_reminders: "reminders", src_fallback: "fallbacks",
+    src_blocks: "window", src_daily: "daily", src_scan: "sessions", src_quotas: "quotas", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "issues", src_agents: "agents", src_stop_files: "switches", src_local_jobs: "local jobs", src_reminders: "reminders", src_fallback: "fallbacks",
     other: "Other", min_ago: "{n} min ago", h_ago: "{n} h ago", d_ago: "{n} d ago", in_h: "{h} h {m} min", in_m: "{m} min", in_d: "{d} d {h} h",
     adv: {
       window_fills: ["At this pace the Claude window fills at {at}, before it resets at {end}.", "{usd} so far at {per_hour} an hour; the cap is estimated at {cap}. The app shows the real figure."],
@@ -1379,7 +1613,7 @@ const I18N = {
     cf_fb_restore_t: "{a} kendi modeline dönsün mü?", cf_fb_restore_sub: "Süren koşu kendi modeliyle biter; sonraki koşu ajanın kendi modeliyle başlar.",
     cf_fb_chain_t: "{a} için yedek zinciri kaydedilsin mi?", cf_fb_chain_sub: "Ajan dosyasındaki fallback satırını yazar ve commit'ler. Multica'ya bir şey gitmez; bekçi bir sonraki turda okur.",
     restore: "Kendi modeline döndür", move_now: "Şimdi {x|dat} geçir",
-    agent_models: "Ajan modelleri", switches: "Durdurma anahtarları", a_agent: "Ajan", a_runtime: "Runtime", a_model: "Model", a_thinking: "Düşünme",
+    agent_models: "Ajan modelleri", switches: "Durdurma anahtarları", local_jobs: "Yerel işler", local_jobs_help: "Bu makinede zamanlanmış ya da sürekli çalışan işler; ayardaki local_jobs kaynaklarından okunur.", lj_running: "çalışıyor", lj_waiting: "zamanı bekliyor", lj_pending: "bekleyen değişiklik", lj_error: "bakılmalı", lj_off: "kapalı", no_local_jobs: "Tanımlı değil. Ayara local_jobs ekle: her kayıt, işleri JSON listesi olarak yazdıran bir komuttur.", a_agent: "Ajan", a_runtime: "Runtime", a_model: "Model", a_thinking: "Düşünme",
     default_level: "varsayılan", apply: "Uygula", no_agents_list: "Ajan yok.",
     model_note_file: "Ajanın dosyasını yazar, gönderme komutunu çalıştırır, dosyayı commit'ler.", model_note_mx: "multica agent update çalıştırır.",
     sw_running: "çalışıyor", sw_stopped: "durdu {t}", sw_stop: "Durdur", sw_start: "Başlat", no_switches: "Tanımlı değil. Bir bekçiyi ya da zamanlayıcıyı buradan durdurmak için ayara stop_files ekle.",
@@ -1391,7 +1625,7 @@ const I18N = {
     nothing_match: "Bu filtreyle bir şey yok.", showing: "{b} satırdan {a} tanesi gösteriliyor; aramayla daralt.",
     updated: "güncellendi {t}", unreachable: "sunucuya ulaşılamıyor; quotaboard çalışıyor mu?",
     all_fresh: "bütün kaynaklar güncel", collecting: "toplanıyor: {x}", not_readable: "{x} okunamadı",
-    src_blocks: "pencere", src_daily: "günlük", src_scan: "oturumlar", src_quotas: "kotalar", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "işler", src_agents: "ajanlar", src_stop_files: "anahtarlar", src_reminders: "hatırlatmalar", src_fallback: "yedekler",
+    src_blocks: "pencere", src_daily: "günlük", src_scan: "oturumlar", src_quotas: "kotalar", src_antigravity: "Antigravity", src_multica: "Multica", src_issues: "işler", src_agents: "ajanlar", src_stop_files: "anahtarlar", src_local_jobs: "yerel işler", src_reminders: "hatırlatmalar", src_fallback: "yedekler",
     other: "Diğer", min_ago: "{n} dk önce", h_ago: "{n} saat önce", d_ago: "{n} gün önce", in_h: "{h} sa {m} dk", in_m: "{m} dk", in_d: "{d} gün {h} sa",
     adv: {
       window_fills: ["Claude penceresi bu hızla {at|loc} dolar; sıfırlanma {end}.", "Şimdiye kadar {usd}, saatte {per_hour}; tavan tahmini {cap}. Gerçek değer uygulamada."],
@@ -1570,6 +1804,101 @@ Object.assign(I18N.en, {service_generic_api_title: "Custom read-only API connect
 Object.assign(I18N.tr, {service_generic_api_title: "Özel salt okunur API bağlantıları", service_generic_api_help: "JSON uç noktasını GET ile bağla. QuotaBoard kaydederken ve her 15 dakikada kontrol eder; sağlayıcı bu istekleri ücretlendirebilir. Kimlik bilgisi yalnızca sana ait yerel dosyada saklanıp istek başlığında gönderilir. `data.remaining` gibi nokta yolu veya `/data/remaining` gibi JSON Pointer eşle. HTTPS ya da localhost üzerinde HTTP kullan.", service_generic_api_name: "Bağlantı adı", service_generic_api_url: "GET uç nokta adresi", service_generic_api_kind: "Veri kategorisi", service_generic_api_unit: "Birim", service_generic_api_currency: "Para birimi", service_generic_api_header: "Kimlik bilgisi başlığı", service_generic_api_prefix: "Başlık öneki", service_generic_api_key: "API anahtarı veya token", service_generic_api_mapping: "JSON alan eşlemesi", service_generic_api_map_help: "En az bir sayısal tutar alanı eşle. Kaydederken uç nokta salt okunur GET ile kontrol edilir.", service_generic_api_balance: "Bakiye yolu", service_generic_api_remaining: "Kalan yolu", service_generic_api_limit: "Limit yolu", service_generic_api_used: "Kullanılan yolu", service_generic_api_cost: "Maliyet yolu", service_generic_api_reset: "Sıfırlanma zamanı yolu", service_generic_api_renewal: "Yenilenme tarihi yolu", service_generic_api_plan: "Plan adı yolu", service_generic_api_add: "API bağlantısı ekle", service_generic_api_save: "Kaydet ve kontrol et", service_generic_api_enabled: "Etkin", service_generic_api_paused: "Duraklatıldı", service_generic_api_remove: "Bağlantıyı kaldır", service_generic_api_edit: "Bağlantıyı düzenle", service_generic_api_key_saved: "Kimlik bilgisi kayıtlı", service_generic_api_clear_key: "Kayıtlı kimlik bilgisini kaldır"});
 Object.assign(I18N.en, {service_settings_help: "QuotaBoard checks your signed-in local CLI first. API keys are optional fallbacks; MCP access for agents is managed separately."});
 Object.assign(I18N.tr, {service_settings_help: "QuotaBoard önce oturum açılmış yerel CLI'ı kullanır. API anahtarı isteğe bağlı yedektir; ajanların MCP erişimi ayrı yönetilir."});
+Object.assign(I18N.en, {quota_sources_title:"Local quota readers",quota_sources_help:"These use the CLI or sign-in already on this computer. Pause stops QuotaBoard from reading; it does not sign out or uninstall the provider. Re-enable to reconnect.",quota_source_claude:"Claude · ccusage and Claude CLI",quota_source_codex:"Codex · signed-in Codex CLI",quota_source_openrouter:"OpenRouter · OpenCode sign-in",quota_source_connected:"Reading locally",quota_source_paused:"Paused in QuotaBoard",quota_source_not_ready:"Not connected",quota_source_error:"Could not read this source",quota_source_pending:"Checking local connection…",quota_source_pause:"Pause reading",quota_source_resume:"Reconnect",quota_source_command:"Codex CLI executable or path",quota_source_save:"Save CLI path",quota_source_saved:"Local quota reader settings saved.",quota_source_error_details:"Show full error",quota_source_missing_cli:"CLI not found",quota_source_no_manual:"Claude app percentages are not entered. Weekly limits are not available from ccusage; enter the app's used percentage above.",quota_source_not_signed_in:"The CLI is installed but its provider sign-in could not be read.",app_weekly_missing:"Weekly % missing from Claude app",app_model_weekly_missing:"Model weekly % not entered",app_manual_stale:"App reading is from an earlier weekly window",app_manual_no_reset:"Save the reset date and time in Settings",app_reset_entered:"From Claude app · entered {a}",rw_claude_weekly_note:"Claude is one subscription with separate reset windows. The blue 5-hour line is an estimate; the green weekly line comes from the Claude app. Both appear together, with their reset times.",tag_claude_windows:"5h + week",reset_time_unknown:"Reset time not reported"});
+Object.assign(I18N.tr, {quota_sources_title:"Yerel kota okuyucuları",quota_sources_help:"Bunlar bu bilgisayardaki CLI veya oturumu kullanır. Duraklatmak QuotaBoard'un veriyi okumasını keser; sağlayıcıdan çıkış yapmaz veya CLI'ı kaldırmaz. Yeniden etkinleştirerek bağlan.",quota_source_claude:"Claude · ccusage ve Claude CLI",quota_source_codex:"Codex · oturum açılmış Codex CLI",quota_source_openrouter:"OpenRouter · OpenCode oturumu",quota_source_connected:"Yerelden okunuyor",quota_source_paused:"QuotaBoard'da duraklatıldı",quota_source_not_ready:"Bağlı değil",quota_source_error:"Bu kaynak okunamadı",quota_source_pending:"Yerel bağlantı kontrol ediliyor…",quota_source_pause:"Okumayı duraklat",quota_source_resume:"Yeniden bağla",quota_source_command:"Codex CLI çalıştırılabilir dosyası veya yolu",quota_source_save:"CLI yolunu kaydet",quota_source_saved:"Yerel kota okuyucusu ayarları kaydedildi.",quota_source_error_details:"Hata ayrıntısının tamamını göster",quota_source_missing_cli:"CLI bulunamadı",quota_source_no_manual:"Claude uygulaması yüzdeleri girilmemiş. Haftalık limitler ccusage tarafından okunamıyor; yukarıdaki alana uygulamadaki kullanılan yüzdeyi gir.",quota_source_not_signed_in:"CLI kurulu ancak sağlayıcı oturumu okunamadı.",app_weekly_missing:"Claude uygulamasının haftalık yüzdesi girilmemiş",app_model_weekly_missing:"Model haftalık % girilmemiş",app_manual_stale:"Uygulama ölçümü önceki haftalık pencereden",app_manual_no_reset:"Ayarlar'da sıfırlanma tarih ve saatini kaydet",app_reset_entered:"Claude uygulaması · {a} önce girildi",rw_claude_weekly_note:"Claude tek abonelik; pencerelerin sıfırlanma saatleri farklı. Mavi 5 saatlik çizgi tahmindir, yeşil haftalık çizgi Claude uygulamasından gelir. İkisi ve sıfırlanma saatleri aynı grafikte.",tag_claude_windows:"5 saat + hafta",reset_time_unknown:"Sıfırlanma saati bildirilmiyor"});
+Object.assign(I18N.en, {from_cli:"local CLI",quota_legend_5h:"5-hour window",quota_legend_week:"weekly window",quota_legend_model:"model-weekly window",tag_quota_windows:"quota windows",rw_sort_label:"Sort",rw_sort_aria:"Sort quota windows",rw_sort_urgency:"Most urgent",rw_sort_reset:"Soonest reset",rw_sort_soon:"Runs out soon",rw_sort_remaining:"Most remaining (%)",nx_after:"Then"});
+Object.assign(I18N.en, {quota_legend_5h:"5-hour window",quota_legend_week:"Total (weekly)",rw_tip_projected:"Projected",rw_tip_observed:"Observed",rw_tip_resets:"Resets",rw_tip_unknown:"Reset time unknown",rw_tip_hidden:"Series hidden"});
+Object.assign(I18N.tr, {from_cli:"yerel CLI",quota_legend_5h:"5 saatlik pencere",quota_legend_week:"Toplam (haftalık)",quota_legend_model:"model haftalığı",tag_quota_windows:"kota pencereleri",rw_sort_label:"Sırala",rw_sort_aria:"Kota pencerelerini sırala",rw_sort_urgency:"En acil",rw_sort_reset:"En yakın yenilenme",rw_sort_soon:"En erken tükenme",rw_sort_remaining:"En çok kalan (%)",nx_after:"Ardından",rw_tip_projected:"Tahmin",rw_tip_observed:"Ölçüm",rw_tip_resets:"Yenilenme",rw_tip_unknown:"Yenilenme saati bilinmiyor",rw_tip_hidden:"Seri gizli"});
+Object.assign(I18N.en, {cp_left:"{r}/{l} premium interactions left",cp_unlimited:"Unlimited premium interactions",cp_source:"GitHub CLI · signed-in account",cp_premium:"Premium interactions",quota_source_copilot:"GitHub Copilot · GitHub CLI sign-in",quota_source_copilot_note:"Reads the monthly premium interaction balance through your local gh sign-in."});
+Object.assign(I18N.tr, {cp_left:"{r}/{l} premium etkileşim kaldı",cp_unlimited:"Sınırsız premium etkileşim",cp_source:"GitHub CLI · oturum açılmış hesap",cp_premium:"Premium etkileşim",quota_source_copilot:"GitHub Copilot · GitHub CLI oturumu",quota_source_copilot_note:"Aylık premium etkileşim bakiyesini yerel gh oturumundan okur."});
+Object.assign(I18N.en, {
+  quota_source_notebooklm:"NotebookLM · local CLI usage",
+  quota_source_notebooklm_note:"Reads the signed-in account’s live 5-hour and weekly windows, reset times, and action availability.",
+  notebooklm_actions:"NotebookLM actions", notebooklm_action:"Provider action", notebooklm_availability:"Availability", notebooklm_cost:"Estimated share per run",
+  notebooklm_available:"Available now", notebooklm_blocked:"Quota currently insufficient", notebooklm_cost_tier:"{tier} cost", cp_unlimited_allowance:"Unlimited",
+  notebooklm_action_audio_overview:"Audio overview", notebooklm_action_video_overview:"Video overview", notebooklm_action_breakdowns_video:"Video breakdowns", notebooklm_action_shorts_video:"Shorts",
+  notebooklm_action_infographic:"Infographic", notebooklm_action_slides:"Slide decks", notebooklm_action_reports:"Reports", notebooklm_action_tables:"Tables",
+  notebooklm_action_flashcards:"Flashcards", notebooklm_action_quiz:"Quizzes", notebooklm_action_mindmap:"Mind maps", notebooklm_action_canvas:"Canvas",
+  notebooklm_action_slides_editing:"Slide editing", notebooklm_action_flashcard_editing:"Flashcard editing", notebooklm_action_deep_research:"Deep research",
+  notebooklm_action_fast_research:"Fast research", notebooklm_action_qna:"Notebook Q&A", notebooklm_action_nos:"Additional action (NOS)", notebooklm_action_nos_image_generation:"Image generation",
+  notebooklm_action_guided_view:"Guided view", notebooklm_action_document_guide:"Document guide", notebooklm_action_suggestion_chips:"Suggested prompts",
+  cp_allowance_chat:"Copilot Chat", cp_allowance_completions:"Code completions",
+  service_allowances:"Separate allowances", service_entitlements:"Plan includes", service_reset_estimated:"Estimated monthly reset",
+  service_period_monthly:"Monthly", service_period_purchased:"Purchased balance", service_included:"Included", service_not_included:"Not included",
+  service_ent_monthly_downloads:"Monthly song downloads", service_ent_purchased_downloads:"Extra purchased downloads",
+  service_ent_voice_slots:"Voice slots", service_ent_professional_voice_slots:"Professional voice slots",
+  service_ent_instant_voice_cloning:"Instant voice cloning", service_ent_professional_voice_cloning:"Professional voice cloning",
+  service_ent_extend_voice_limit:"Voice limit extension", service_ent_extend_character_limit:"Character limit extension",
+  service_ent_v4:"Suno v4 model", service_ent_cover:"Cover songs", service_ent_edit_mode:"Advanced editing",
+  service_ent_persona:"Personas", service_ent_can_buy_credit_top_ups:"Credit top-ups", service_ent_commercial_rights:"Commercial use rights",
+  service_ent_get_stems:"Stem separation", service_ent_generate_song_image:"Song artwork generation", service_ent_auk:"Advanced song tools",
+  service_ent_studio:"Suno Studio", service_ent_negative_tags:"Negative tags", service_ent_remaster:"Remaster", service_ent_generate_song_video:"Song video generation",
+  service_ent_long_uploads:"Long audio uploads", service_ent_convert_audio:"Audio conversion", service_ent_create_control_sliders:"Custom control sliders",
+  service_ent_playlist_condition:"Playlist conditions", service_ent_tag_upsample:"Tag upsampling", service_ent_custom_models:"Custom models", service_ent_max_mode:"Max mode",
+  service_ent_model:"Model access · {name}", service_ent_unknown:"{name}", service_ent_studio_workflows:"Studio workflow tools", service_ent_stem_types_3:"3 stem separation types", service_ent_audio_upload_30m:"Upload audio up to 30 minutes", service_ent_priority_queue_10:"Priority queue · up to 10 songs", service_ent_early_access:"Early access to new features", service_ent_own_voice_creation:"Record and create with your own voice", service_billing_cycle:"Billing cycle", service_billing_annual:"Annual billing", service_billing_monthly:"Monthly billing", service_source_cli:"Account data · local CLI", service_source_plan:"Plan description"
+});
+Object.assign(I18N.tr, {
+  quota_source_notebooklm:"NotebookLM · yerel CLI ölçümü",
+  quota_source_notebooklm_note:"Oturum açılmış hesabın canlı 5 saatlik ve haftalık pencerelerini, yenilenme saatlerini ve işlem kullanılabilirliğini okur.",
+  notebooklm_actions:"NotebookLM işlemleri", notebooklm_action:"Sağlayıcı işlemi", notebooklm_availability:"Şu anki durum", notebooklm_cost:"İşlem başına tahmini pay",
+  notebooklm_available:"Şu anda kullanılabilir", notebooklm_blocked:"Mevcut kota yetersiz", notebooklm_cost_tier:"{tier} maliyet", cp_unlimited_allowance:"Sınırsız",
+  notebooklm_action_audio_overview:"Sesli özet", notebooklm_action_video_overview:"Video özeti", notebooklm_action_breakdowns_video:"Video dökümü", notebooklm_action_shorts_video:"Kısa videolar",
+  notebooklm_action_infographic:"İnfografik", notebooklm_action_slides:"Slaytlar", notebooklm_action_reports:"Raporlar", notebooklm_action_tables:"Tablolar",
+  notebooklm_action_flashcards:"Bilgi kartları", notebooklm_action_quiz:"Testler", notebooklm_action_mindmap:"Zihin haritaları", notebooklm_action_canvas:"Tuval",
+  notebooklm_action_slides_editing:"Slayt düzenleme", notebooklm_action_flashcard_editing:"Kart düzenleme", notebooklm_action_deep_research:"Derin araştırma",
+  notebooklm_action_fast_research:"Hızlı araştırma", notebooklm_action_qna:"Notebook soru-cevap", notebooklm_action_nos:"Ek işlem (NOS)", notebooklm_action_nos_image_generation:"Görsel üretimi",
+  notebooklm_action_guided_view:"Rehberli görünüm", notebooklm_action_document_guide:"Belge rehberi", notebooklm_action_suggestion_chips:"Önerilen sorular",
+  cp_allowance_chat:"Copilot Chat", cp_allowance_completions:"Kod tamamlama",
+  service_allowances:"Ayrı kullanım hakları", service_entitlements:"Plana dahil özellikler", service_reset_estimated:"Tahmini aylık yenilenme",
+  service_period_monthly:"Aylık", service_period_purchased:"Satın alınmış bakiye", service_included:"Dahil", service_not_included:"Dahil değil",
+  service_ent_monthly_downloads:"Aylık şarkı indirme", service_ent_purchased_downloads:"Ek satın alınmış indirme",
+  service_ent_voice_slots:"Ses yuvası", service_ent_professional_voice_slots:"Profesyonel ses yuvası",
+  service_ent_instant_voice_cloning:"Anında ses klonlama", service_ent_professional_voice_cloning:"Profesyonel ses klonlama",
+  service_ent_extend_voice_limit:"Ses sınırını artırma", service_ent_extend_character_limit:"Karakter sınırını artırma",
+  service_ent_v4:"Suno v4 modeli", service_ent_cover:"Şarkı cover'ı", service_ent_edit_mode:"Gelişmiş düzenleme",
+  service_ent_persona:"Persona", service_ent_can_buy_credit_top_ups:"Kredi takviyesi satın alma", service_ent_commercial_rights:"Ticari kullanım hakkı",
+  service_ent_get_stems:"Stem ayırma", service_ent_generate_song_image:"Şarkı görseli üretimi", service_ent_auk:"Gelişmiş şarkı araçları",
+  service_ent_studio:"Suno Studio", service_ent_negative_tags:"Negatif etiketler", service_ent_remaster:"Remaster", service_ent_generate_song_video:"Şarkı videosu üretimi",
+  service_ent_long_uploads:"Uzun ses dosyası yükleme", service_ent_convert_audio:"Ses dönüştürme", service_ent_create_control_sliders:"Özel kontrol ayarları",
+  service_ent_playlist_condition:"Çalma listesi koşulları", service_ent_tag_upsample:"Etiket iyileştirme", service_ent_custom_models:"Özel modeller", service_ent_max_mode:"Max modu",
+  service_ent_model:"Model erişimi · {name}", service_ent_unknown:"{name}", service_ent_studio_workflows:"Studio iş akışı araçları", service_ent_stem_types_3:"3 stem ayırma türü", service_ent_audio_upload_30m:"30 dakikaya kadar ses yükleme", service_ent_priority_queue_10:"Öncelikli sıra · aynı anda 10 şarkı", service_ent_early_access:"Yeni özelliklere erken erişim", service_ent_own_voice_creation:"Kendi sesinle kaydet ve üret", service_billing_cycle:"Faturalandırma dönemi", service_billing_annual:"Yıllık faturalandırma", service_billing_monthly:"Aylık faturalandırma", service_source_cli:"Hesap verisi · yerel CLI", service_source_plan:"Plan açıklaması"
+});
+Object.assign(I18N.en, {service_ent_voice_add_edits:"Voice add/edit operations",service_period_plan:"Plan allowance",service_source_subscription:"Subscription data",service_overage:"Overage",service_refresh_cycle:"Character refresh cycle",service_credit_extension:"Maximum character extension"});
+Object.assign(I18N.tr, {service_ent_voice_add_edits:"Ses ekleme/düzenleme hakkı",service_period_plan:"Plan sınırı",service_source_subscription:"Abonelik verisi",service_overage:"Ek kullanım",service_refresh_cycle:"Karakter yenileme dönemi",service_credit_extension:"En yüksek karakter uzatımı"});
+Object.assign(I18N.en, {nx_runout_label:"Soonest projected run-out",nx_runout_hint:"Estimate at this pace",rw_filter_count:"{n} quota rows shown",rw_filter_empty:"No quota rows match this filter.",rw_show_all:"Show all",tl_empty_filter:"Used up",tl_drain_filter:"Run out",tl_low_filter:"Running low",tl_error_filter:"Source error",tl_missing_filter:"Claude reading missing",tl_ok_filter:"Enough until reset",tl_fb_filter:"Used by fallback agents"});
+Object.assign(I18N.tr, {nx_runout_label:"Yakında bitecek",nx_runout_hint:"Bu hızla tahmin",rw_filter_count:"{n} kota satırı gösteriliyor",rw_filter_empty:"Bu filtreye uyan kota satırı yok.",rw_show_all:"Tümünü göster",tl_empty_filter:"Tükenenleri göster",tl_drain_filter:"Bitecekleri göster",tl_low_filter:"Azalanları göster",tl_error_filter:"Hatalı kaynakları göster",tl_missing_filter:"Claude ölçümü eksik olanı göster",tl_ok_filter:"Yenilenmeye kadar yetenleri göster",tl_fb_filter:"Yedek ajanların kullandığı kotaları göster"});
+Object.assign(I18N.en, {h_source_error:"{x} quota could not be read",h_source_error_sub:"Open quota settings to review the error and reconnect.",tl_error:"source error"});
+Object.assign(I18N.tr, {h_source_error:"{x} kotası okunamadı",h_source_error_sub:"Hatayı görmek ve yeniden bağlamak için kota ayarlarını aç.",tl_error:"kaynak hatası"});
+Object.assign(I18N.en, {quota_source_claude_note:"Reads Claude Code usage with ccusage. Weekly percentages come from the Claude app.",quota_source_openrouter_note:"Uses OpenCode's existing local sign-in. No QuotaBoard API key is stored."});
+Object.assign(I18N.tr, {quota_source_claude_note:"Claude Code kullanımını ccusage ile okur. Haftalık yüzdeler Claude uygulamasından girilir.",quota_source_openrouter_note:"OpenCode'un bu bilgisayardaki oturumunu kullanır. QuotaBoard API anahtarı saklanmaz."});
+Object.assign(I18N.en, {
+  app_title:"Manual Claude readings", app_help:"Optional fallback if Claude Code cannot provide its native quota windows. Values stay on this computer.",
+  app_weekly_missing:"Claude weekly quota is not available yet", quota_source_no_manual:"Claude Code can report its 5-hour and weekly usage locally. Connect its statusline above, or enter a reading manually here.",
+  quota_source_claude_note:"Reads Claude Code's native 5-hour and 7-day quota windows locally; ccusage provides spend and trend context.",
+  claude_statusline_connect:"Connect Claude Code quota reading", claude_statusline_disconnect:"Disconnect quota reading",
+  claude_statusline_connected:"Statusline connected", claude_statusline_waiting:"Waiting for the next Claude Code response to capture quotas.",
+  claude_statusline_reading:"Claude Code statusline · captured {t} ago", claude_statusline_conflict:"A different Claude Code statusline is already configured. QuotaBoard left it unchanged.",
+  claude_statusline_connect_confirm:"QuotaBoard will add its local statusline command to ~/.claude/settings.json. It reads only Claude Code's reported 5-hour and 7-day quota values. Existing settings are preserved.",
+  claude_statusline_disconnect_confirm:"Remove only QuotaBoard's statusline command from Claude Code settings? Other settings are preserved.",
+  claude_statusline_enable_ok:"Claude Code quota reading connected. It will appear after your next Claude Code response.",
+  claude_statusline_disable_ok:"Claude Code quota reading disconnected.", from_cli:"Claude Code CLI"
+});
+Object.assign(I18N.tr, {
+  app_title:"Elle Claude ölçümü", app_help:"Claude Code kota pencerelerini sağlayamıyorsa kullanılabilecek isteğe bağlı yedek. Değerler bu bilgisayarda kalır.",
+  app_weekly_missing:"Claude haftalık kotası henüz okunamadı", quota_source_no_manual:"Claude Code 5 saatlik ve haftalık kullanımını yerel olarak bildirebilir. Yukarıdan statusline bağlantısını kur ya da buraya elle ölçüm gir.",
+  quota_source_claude_note:"Claude Code'un 5 saatlik ve 7 günlük kota pencerelerini yerelden okur; harcama ve eğilim bilgisi için ccusage kullanır.",
+  claude_statusline_connect:"Claude Code kota okumasını bağla", claude_statusline_disconnect:"Kota okuması bağlantısını kes",
+  claude_statusline_connected:"Statusline bağlı", claude_statusline_waiting:"Kota ölçümü için Claude Code'daki sonraki yanıt bekleniyor.",
+  claude_statusline_reading:"Claude Code statusline · {t} önce ölçüldü", claude_statusline_conflict:"Claude Code'da başka bir statusline tanımlı. QuotaBoard ayarı değiştirmedi.",
+  claude_statusline_connect_confirm:"QuotaBoard, ~/.claude/settings.json dosyasına yerel bir statusline komutu ekleyecek. Yalnızca Claude Code'un bildirdiği 5 saatlik ve 7 günlük kota değerlerini okur. Diğer ayarlar korunur.",
+  claude_statusline_disconnect_confirm:"Claude Code ayarlarından yalnızca QuotaBoard statusline komutu kaldırılsın mı? Diğer ayarlar korunur.",
+  claude_statusline_enable_ok:"Claude Code kota okuması bağlandı. Sonraki Claude Code yanıtından sonra görünür.",
+  claude_statusline_disable_ok:"Claude Code kota okuması bağlantısı kesildi.", from_cli:"Claude Code CLI"
+});
+Object.assign(I18N.en, {h_manual_missing:"Claude weekly reading is missing",h_manual_missing_sub:"The 5-hour estimate and weekly limit now share one chart. Enter Claude's weekly used percentage to complete it.",tl_missing:"Claude reading missing"});
+Object.assign(I18N.tr, {h_manual_missing:"Claude haftalık ölçümü girilmemiş",h_manual_missing_sub:"5 saatlik tahmin ve haftalık limit artık tek grafikte. Grafiği tamamlamak için Claude uygulamasındaki haftalık kullanılan yüzdeyi gir.",tl_missing:"Claude ölçümü girilmemiş"});
+Object.assign(I18N.en, {tab_jobs:"Jobs",jobs_heading:"Workflows & jobs",jobs_intro:"Tie each attempt, measured usage, charge, quote, and unknown to its own run. Keep provider units and currencies separate.",jobs_new:"New run",jobs_import:"Import JSONL",jobs_export:"Export ledger",jobs_job_id:"Job ID",jobs_project:"Project",jobs_run_title:"Attempt name",jobs_workflow_id:"Workflow ID",jobs_start_run:"Start run",jobs_import_summary:"Import a versioned JSONL ledger",jobs_import_help:"Imports are idempotent by event ID. Existing rows are skipped. Prompt and media contents are never imported.",jobs_load_example:"Load EP001 example",jobs_import_submit:"Import records",jobs_project_filter:"Project",jobs_provider_filter:"Provider",jobs_search:"Search jobs",jobs_delete_example:"Remove EP001 sample",jobs_manual_entry:"Add or edit a manual record",jobs_status:"Status",jobs_period:"Job / attempt",jobs_llm:"LLM usage",jobs_media:"Media usage",jobs_spend:"Confirmed extra payment",jobs_coverage:"Data coverage",jobs_unknown:"Unknown",jobs_quote:"Quote · excluded",jobs_estimate:"Estimate",jobs_refund:"Refund",jobs_recorded_usage:"Recorded usage",jobs_charge_unverified:"Recorded amount · unverified",jobs_free:"No new provider call",jobs_run_in_review:"In review",jobs_run_completed:"Completed",jobs_run_running:"Running",jobs_run_failed:"Failed",jobs_run_cancelled:"Cancelled",jobs_run_planned:"Planned",jobs_stage_planning:"Script & review",jobs_stage_design:"Character & scene art",jobs_stage_voice:"Dialogue",jobs_stage_video:"Motion & lip sync",jobs_stage_edit:"Local edit & render",jobs_detail_events:"Ledger events",jobs_event_date:"Date",jobs_event_provider:"Provider / account",jobs_event_type:"Record type",jobs_event_amount:"Amount / unit",jobs_event_evidence:"Source & match",jobs_event_actions:"Actions",jobs_source_imported:"Imported source",jobs_source_manual:"Manual entry",jobs_source_automatic:"Exact run match",jobs_source_unknown:"Unknown source",jobs_link_suggestions:"Possible source matches (suggestions only; excluded from job totals)",jobs_empty:"No jobs match these filters.",jobs_no_events:"No events recorded for this attempt.",jobs_events_coverage:"{known} of {total} workflow stages have measured records. Unknown values remain unknown.",jobs_spend_none:"— · no confirmed incremental payment recorded",jobs_none:"—",jobs_new_saved:"Run started.",jobs_event_saved:"Record saved.",jobs_event_deleted:"Record removed.",jobs_imported:"{inserted} added · {duplicates} already present; reimport did not duplicate totals.",jobs_sample_removed:"EP001 sample removed. Reimport its example file to restore it.",jobs_delete_confirm:"Remove the imported EP001 sample rows? Other jobs and manual records stay in place.",jobs_import_error:"Could not import JSONL",jobs_label:"Label",jobs_kind:"Record type",jobs_amount:"Amount (blank = unknown)",jobs_unit:"Unit",jobs_currency:"Currency",jobs_stage:"Stage",jobs_provider:"Provider",jobs_account:"Account / workspace",jobs_model:"Model",jobs_channel:"Channel",jobs_external_id:"External job / transaction ID",jobs_evidence:"Evidence source",jobs_source_ref:"Source reference",jobs_notes:"Why unknown / notes",jobs_save_event:"Save record",jobs_cancel_edit:"Cancel edit",jobs_edit:"Edit",jobs_delete:"Remove",jobs_saved_at:"Updated {at}",jobs_extra_total:"Recorded USD equivalent · unverified",jobs_natural_units:"Measured usage by provider and unit",jobs_quotes:"Quotes / estimates · excluded from spend",jobs_unknown_count:"Rows with unknown values",jobs_filters_all:"All",jobs_origin_cli:"Local CLI record",jobs_run_id_copy:"Run ID",jobs_run_started:"Started",jobs_run_completed_at:"Finished",jobs_copy_run_id:"Copy run ID",jobs_copy_done:"Run ID copied.",jobs_manual:"Manual",jobs_imported:"Imported",jobs_auto:"Automatic",jobs_not_attributed:"Not attributed",jobs_provider_account_unknown:"Account not recorded",jobs_exact_id:"Matched by run_id / external ID",jobs_candidate_note:"Date or project proximity is only a suggestion. Whole-session lifetime totals are never attributed automatically.",jobs_unknown_cost:"Billing amount was not reported.",jobs_run_links:"Local result / external references",jobs_import_file_loaded:"File loaded; review before importing.",jobs_import_example_loaded:"EP001 sample loaded; review then import to restore it.",jobs_unknown_llm:"No job-scoped token record",jobs_historical:"Historical provider experiments",jobs_local_pilot:"Local internal pilot render",jobs_provider_unknown:"Account/workspace not recorded",jobs_charge_paid:"Confirmed charge",jobs_correction:"Corrections are added as separate events; imported source rows stay immutable.",jobs_stage_agents:"Agent & automation",jobs_link_multica:"Link exact Multica run",jobs_unlink_multica:"Unlink run",jobs_auto_estimate_note:"Model rate estimate; not provider billing.",jobs_choose_match:"Choose a matching run",jobs_multica_choice:"Multica task",jobs_attach_multica:"Attach exact run"});
+Object.assign(I18N.tr, {tab_jobs:"İşler",jobs_heading:"İş akışları ve işler",jobs_intro:"Her denemeyi, ölçülen kullanımı, ücreti, teklifi ve bilinmeyen tutarı kendi koşusuna bağla. Sağlayıcı birimleri ve para birimleri ayrı kalır.",jobs_new:"Yeni deneme",jobs_import:"JSONL içe aktar",jobs_export:"Defteri dışa aktar",jobs_job_id:"İş kimliği",jobs_project:"Proje",jobs_run_title:"Deneme adı",jobs_workflow_id:"İş akışı kimliği",jobs_start_run:"Denemeyi başlat",jobs_import_summary:"Sürümlü JSONL defterini içe aktar",jobs_import_help:"Olay kimliğine göre tekrar güvenlidir. Var olan satırlar atlanır. İstem ve medya içeriği içe aktarılmaz.",jobs_load_example:"EP001 örneğini yükle",jobs_import_submit:"Kayıtları içe aktar",jobs_project_filter:"Proje",jobs_provider_filter:"Sağlayıcı",jobs_search:"İşlerde ara",jobs_delete_example:"EP001 örneğini kaldır",jobs_manual_entry:"Elle kayıt ekle veya düzenle",jobs_status:"Durum",jobs_period:"İş / deneme",jobs_llm:"LLM kullanımı",jobs_media:"Medya kullanımı",jobs_spend:"Doğrulanmış ek ödeme",jobs_coverage:"Veri kapsamı",jobs_unknown:"Bilinmiyor",jobs_quote:"Teklif · hariç",jobs_estimate:"Tahmin",jobs_refund:"İade",jobs_recorded_usage:"Kayıtlı kullanım",jobs_charge_unverified:"Kayda geçmiş tutar · teyitsiz",jobs_free:"Yeni sağlayıcı çağrısı yok",jobs_run_in_review:"İncelemede",jobs_run_completed:"Tamamlandı",jobs_run_running:"Sürüyor",jobs_run_failed:"Başarısız",jobs_run_cancelled:"İptal",jobs_run_planned:"Planlandı",jobs_stage_planning:"Senaryo ve inceleme",jobs_stage_design:"Karakter ve sahne görseli",jobs_stage_voice:"Replik",jobs_stage_video:"Hareket ve dudak eşleme",jobs_stage_edit:"Yerel kurgu ve dışa aktarım",jobs_detail_events:"Defter olayları",jobs_event_date:"Tarih",jobs_event_provider:"Sağlayıcı / hesap",jobs_event_type:"Kayıt türü",jobs_event_amount:"Tutar / birim",jobs_event_evidence:"Kaynak ve eşleşme",jobs_event_actions:"İşlemler",jobs_source_imported:"Kaynak içe aktarıldı",jobs_source_manual:"Elle girildi",jobs_source_automatic:"Kesin koşu eşleşmesi",jobs_source_unknown:"Kaynağı bilinmiyor",jobs_link_suggestions:"Olası kaynak eşleşmeleri (yalnızca öneri; iş toplamına katılmaz)",jobs_empty:"Bu filtrelerle eşleşen iş yok.",jobs_no_events:"Bu denemede kayıtlı olay yok.",jobs_events_coverage:"{total} iş akışı aşamasının {known} tanesinde ölçümlü kayıt var. Bilinmeyen değerler bilinmiyor kalır.",jobs_spend_none:"— · doğrulanmış ek ödeme kaydı yok",jobs_none:"—",jobs_new_saved:"Deneme başlatıldı.",jobs_event_saved:"Kayıt kaydedildi.",jobs_event_deleted:"Kayıt kaldırıldı.",jobs_imported:"{inserted} yeni · {duplicates} zaten var; yeniden içe aktarma toplamı çoğaltmadı.",jobs_sample_removed:"EP001 örneği kaldırıldı. Geri yüklemek için örnek dosyayı yeniden içe aktar.",jobs_delete_confirm:"İçe aktarılmış EP001 satırları kaldırılsın mı? Diğer işler ve elle girilen kayıtlar korunur.",jobs_import_error:"JSONL içe aktarılamadı",jobs_label:"Etiket",jobs_kind:"Kayıt türü",jobs_amount:"Tutar (boş = bilinmiyor)",jobs_unit:"Birim",jobs_currency:"Para birimi",jobs_stage:"Aşama",jobs_provider:"Sağlayıcı",jobs_account:"Hesap / çalışma alanı",jobs_model:"Model",jobs_channel:"Kanal",jobs_external_id:"Dış iş / işlem kimliği",jobs_evidence:"Kanıt kaynağı",jobs_source_ref:"Kaynak referansı",jobs_notes:"Bilinmeme nedeni / not",jobs_save_event:"Kaydı kaydet",jobs_cancel_edit:"Düzenlemeyi iptal et",jobs_edit:"Düzenle",jobs_delete:"Kaldır",jobs_saved_at:"Güncellendi: {at}",jobs_extra_total:"Kayda geçmiş USD karşılığı · teyitsiz",jobs_natural_units:"Sağlayıcı ve birime göre ölçülen kullanım",jobs_quotes:"Teklifler / tahminler · harcamaya katılmaz",jobs_unknown_count:"Bilinmeyen değerli satır",jobs_filters_all:"Tümü",jobs_origin_cli:"Yerel CLI kaydı",jobs_run_id_copy:"Koşu kimliği",jobs_run_started:"Başlangıç",jobs_run_completed_at:"Bitiş",jobs_copy_run_id:"Koşu kimliğini kopyala",jobs_copy_done:"Koşu kimliği kopyalandı.",jobs_manual:"Elle",jobs_imported:"İçe aktarılmış",jobs_auto:"Otomatik",jobs_not_attributed:"İlişkilendirilmedi",jobs_provider_account_unknown:"Hesap kaydedilmemiş",jobs_exact_id:"run_id / dış kimlikle eşleşti",jobs_candidate_note:"Tarih veya proje yakınlığı yalnızca öneridir. Oturumun tüm ömür boyu toplamı otomatik aktarılmaz.",jobs_unknown_cost:"Faturalandırma tutarı kaynakta yok.",jobs_run_links:"Yerel çıktı / dış referanslar",jobs_import_file_loaded:"Dosya yüklendi; içe aktarmadan önce gözden geçir.",jobs_import_example_loaded:"EP001 örneği yüklendi; geri yüklemek için gözden geçirip içe aktar.",jobs_unknown_llm:"İşe özel token kaydı yok",jobs_historical:"Geçmiş sağlayıcı denemeleri",jobs_local_pilot:"Yerel iç pilot dışa aktarımı",jobs_provider_unknown:"Hesap/çalışma alanı kaydedilmemiş",jobs_charge_paid:"Doğrulanmış ücret",jobs_correction:"Düzeltmeler ayrı olay olarak eklenir; içe aktarılan satırlar değişmez.",jobs_stage_agents:"Ajan ve otomasyon",jobs_link_multica:"Kesin Multica koşusunu bağla",jobs_unlink_multica:"Koşu bağlantısını kaldır",jobs_auto_estimate_note:"Model fiyatı tahmini; sağlayıcı faturası değildir.",jobs_choose_match:"Eşleşen koşuyu seç",jobs_multica_choice:"Multica koşusu",jobs_attach_multica:"Kesin koşuyu bağla"});
 let LANG = "en";
 try { LANG = localStorage.getItem("quotaboard-lang") || ((navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en"); } catch (e) {}
 const QLANG = new URLSearchParams(location.search).get("lang"); if (QLANG === "tr" || QLANG === "en") LANG = QLANG;
@@ -1624,11 +1953,14 @@ const MNAME = m => (m || "").replace("claude-", "").replace(/-(\d)-(\d)$/, " $1.
 const KINDS = ["multica", "long", "interactive", "scheduled", "side"];
 const KVAR = k => `--k-${k}`;
 const WIN = w => ({"5h": t("h5"), weekly: t("weekly"), monthly: t("monthly")})[w] || w;
+const WIN_SHORT = w => ({"5h":t("h5_short"),five_hour_est:t("h5_short"),five_hour_app:t("h5_short"),weekly:LANG==="tr"?"7g":"7d",weekly_model:LANG==="tr"?"7g model":"7d model",monthly:t("monthly"),daily:t("tag_daily")})[w]||WIN(w);
+const isFiveHourWindow = w => ["5h","five_hour_est","five_hour_app"].includes(w);
+const tableResetTime = (window, at) => isFiveHourWindow(window) ? hm(at) : dayHm(at);
 const GROUP = g => g.replace("Claude and GPT models", "Claude / GPT").replace("Gemini Models", "Gemini").replace("Gemini 4 Argon", "Argon");
 const cssv = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 // ---------- state ----------
-const F = {rw: 48, cal: "week", span: "today", kinds: [...KINDS], search: "", view: "overview", sub: {spend: "summary", agents: "models"}, qview: "list", rstatus: "", ragent: "", sort: {}};
+const F = {rw: 48, rwSort: "urgency", cal: "week", span: "today", kinds: [...KINDS], search: "", view: "overview", sub: {spend: "summary", agents: "models"}, qview: "list", rstatus: "", ragent: "", sort: {}};
 try { Object.assign(F, JSON.parse(localStorage.getItem("quotaboard") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("quotaboard", JSON.stringify(F)); } catch (e) {} };
 let D = null, pending = null, editing = false, drawnOnce = false;
@@ -1683,7 +2015,7 @@ const STATUS_COLOR = {ok: "--green", low: "--amber", empty: "--pen-red", off: "-
 const icon = (n, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${n.startsWith("p-") ? n : "i-" + n}"/></svg>`;
 const STATUS_IC = {ok: "ok", low: "low", empty: "empty", off: "off", fb: "swap"};
 const badge = (st, label) => `<span class="badge ${st}">${icon(STATUS_IC[st] || "info")}${esc(label ?? t(st === "fb" ? "status_fb" : "status_" + st))}</span>`;
-const PROV = name => /antigravity/i.test(name) ? "antigravity" : /openrouter/i.test(name) ? "openrouter" : /codex/i.test(name) ? "codex" : /claude/i.test(name) ? "claude" : "other";
+const PROV = name => /notebooklm/i.test(name) ? "notebooklm" : /antigravity/i.test(name) ? "antigravity" : /openrouter/i.test(name) ? "openrouter" : /codex/i.test(name) ? "codex" : /claude/i.test(name) ? "claude" : "other";
 const ptile = (name, sm) => { const k = PROV(name); return `<span class="ptile ${sm ? "sm" : ""} p-${k}" aria-hidden="true">${k === "other" ? icon("plug") : icon("p-" + k)}</span>`; };
 function statusIcon(parent, x, y, st) {  // drawn shapes: square ok, diamond low, triangle empty, ring off
   const c = `var(${STATUS_COLOR[st]})`;
@@ -2013,7 +2345,19 @@ function burnRate(pts, lookH) {
   const dv = p[0][1] - p.at(-1)[1], dt = (p.at(-1)[0] - p[0][0]) / 3600e3;
   return dt >= 0.3 && dv > 0.5 ? dv / dt : 0;
 }
+function projectedEmpty(w, at=Date.now()) {
+  let tm=w?.empty?+new Date(w.empty):w?.rate>0&&w.left!=null&&w.left>2?at+w.left/w.rate*3600e3:null;
+  if(!Number.isFinite(tm)||tm<=at||w.reset&&tm>=+new Date(w.reset)) return null;
+  return tm;
+}
 const nextUtcMidnight = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)); };
+function nextManualWeeklyReset(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || isNaN(+date)) return null;
+  const now = new Date();
+  while (+date <= +now) date.setDate(date.getDate() + 7);
+  return date;
+}
 function lanesModel(v) {
   const H = v.history || {}, now = Date.now(), q = v.quotas || {}, w = v.window, L = [];
   const ser = k => (H[k] || []).map(([ts, x]) => [+new Date(ts), x]);
@@ -2033,36 +2377,86 @@ function lanesModel(v) {
   const add = o => {
     const reset = o.reset ? new Date(o.reset) : null;
     let empty = o.empty ? new Date(o.empty) : o.rate > 0 && o.left != null ? new Date(now + o.left / o.rate * 3600e3) : null;
+    const windowEmpties=(o.quotaWindows||[]).map(w=>projectedEmpty(w,now)).filter(Boolean);
+    if(windowEmpties.length) empty=new Date(Math.min(...windowEmpties));
     if (empty && (reset && empty >= reset || empty - now > 45 * 86400e3)) empty = null;
     const st = o.left == null ? "off" : o.left <= 2 ? "empty" : empty ? "drain" : o.left <= 25 ? "low" : "ok";
     L.push({rate: 0, pts: [], agents: [], ...o, reset, empty, st});
   };
-  // Claude: the 5-hour window, spend against the estimated cap
-  if (w && w.cap) {
-    const pts = [];
-    for (const tr of claudeTrace(v)) { pts.push([tr.start, 100]); for (const [x, u] of tr.pts) pts.push([x, Math.max(0, 100 - u / w.cap * 100)]); if (!tr.active) pts.push([tr.close, 100]); }
-    add({key: "claude|5h", p: "claude", name: "Claude", sub: q.claude?.plan || "", win: "5h", left: Math.max(0, 100 - w.usd / w.cap * 100), est: true,
-      rate: w.per_hour / w.cap * 100, empty: w.full_before_end ? w.full_at : null, reset: w.end, pts});
-  } else add({key: "claude|5h", p: "claude", name: "Claude", sub: q.claude?.plan || "", win: "5h", left: 100, idle: true});
-  const m = q.claude?.manual;
-  if (m?.weekly != null && m.weekly_reset) {
-    const base = +new Date(m.weekly_reset), wk = 7 * 86400e3; let r = base; while (r < now) r += wk;
-    if (+new Date(m.at) > r - wk) add({key: "claude|weekly", p: "claude", name: "Claude", sub: t("d_typed_s"), win: "weekly", left: 100 - m.weekly, est: true, typed: true, reset: new Date(r).toISOString()});
+  // Claude is one shared plan. Show its independent reset windows together in one lane.
+  const quotaSources = v.quota_sources || {}, claudeEnabled = quotaSources.claude?.enabled !== false, m = q.claude?.manual;
+  const cliReading = quotaSources.claude?.statusline?.reading || null;
+  if (!claudeEnabled) add({key:"claude",p:"claude",name:"Claude",sub:t("quota_source_paused"),win:"weekly",left:null,disabled:true});
+  else {
+    const windows = [];
+    const cliFiveHour = cliReading?.five_hour;
+    const appFiveHourCurrent = !cliFiveHour && m?.five_hour != null && w?.start && m.at && +new Date(m.at) >= +new Date(w.start);
+    if (cliFiveHour) windows.push({id:"five_hour_cli",label:t("window_5h"),left:cliFiveHour.left,reset:cliFiveHour.reset || w?.end,pts:[[+new Date(cliReading.captured_at),cliFiveHour.left]],source:t("from_cli"),capturedAt:cliReading.captured_at,manualNoReset:false});
+    else if (appFiveHourCurrent) windows.push({id:"five_hour_app",label:t("window_5h"),left:100-Number(m.five_hour),reset:w.end,pts:[[+new Date(m.at),100-Number(m.five_hour)]],typed:true,source:t("from_app"),manualAt:m.at,manualNoReset:false});
+    else if (w?.cap) {
+      const pts = [];
+      for (const tr of claudeTrace(v)) { pts.push([tr.start,100]); for (const [x,u] of tr.pts) pts.push([x,Math.max(0,100-u/w.cap*100)]); if (!tr.active) pts.push([tr.close,100]); }
+      windows.push({id:"five_hour_est",label:t("window_5h"),left:Math.max(0,100-w.usd/w.cap*100),reset:w.end,pts,rate:w.per_hour/w.cap*100,empty:w.full_before_end?w.full_at:null,est:true,source:t("est"),manualNoReset:false});
+    }
+    const cliWeekly = cliReading?.weekly, statuslineConfigured = !!quotaSources.claude?.statusline?.configured;
+    const reset = nextManualWeeklyReset(m?.weekly_reset), hasWeekly = m?.weekly != null, hasModelWeekly = m?.weekly_model != null;
+    const currentCycle = !reset || !m?.at || +new Date(m.at) > +reset - 7*86400e3;
+    const weeklyFresh = hasWeekly && currentCycle, modelWeeklyFresh = hasModelWeekly && currentCycle;
+    if (cliWeekly) windows.push({id:"weekly_cli",label:t("weekly"),left:cliWeekly.left,reset:cliWeekly.reset,pts:[[+new Date(cliReading.captured_at),cliWeekly.left]],source:t("from_cli"),capturedAt:cliReading.captured_at});
+    for (const row of [{field:"weekly",label:t("weekly")},{field:"weekly_model",label:t("app_model")}]) {
+      const hasValue = m?.[row.field] != null, fresh = row.field === "weekly" ? weeklyFresh : modelWeeklyFresh;
+      if (!cliWeekly && fresh) windows.push({id:row.field,label:row.label,left:100-Number(m[row.field]),reset,pts:[[+new Date(m.at),100-Number(m[row.field])]],typed:true,source:t("from_app"),manualAt:m.at,manualNoReset:!m?.weekly_reset});
+    }
+    const primary = windows.filter(x=>x.left!=null).sort((a,b)=>a.left-b.left)[0];
+    const stale = !cliWeekly && !statuslineConfigured && (hasWeekly || hasModelWeekly) && !currentCycle;
+    const weeklyMissing = !cliWeekly && !weeklyFresh && !statuslineConfigured;
+    add({key:"claude",p:"claude",name:"Claude",sub:q.claude?.plan||"",win:"weekly",left:primary?.left??null,
+      rate:primary?.rate||0,empty:primary?.empty||null,reset:primary?.reset||null,
+      pts:primary?.pts||[],est:primary?.est,typed:primary?.typed,manualAt:primary?.manualAt,
+      manualMissing:weeklyMissing,manualPending:statuslineConfigured&&!cliWeekly&&!weeklyFresh,manualStale:stale,manualNoReset:!cliWeekly&&!statuslineConfigured&&hasWeekly&&!m?.weekly_reset,agents:v.runtimes?.Claude?.agents||[],
+      quotaWindows:windows,limitingWindow:primary?.label||null,idle:!windows.length&&!weeklyMissing});
   }
-  if (q.codex && !q.codex.error) for (const r of q.codex.rows) add({key: "codex|" + r.window, p: "codex", name: "Codex", sub: q.codex.plan || "", win: r.window, left: r.left, reset: r.reset, pts: ser(`codex|${r.window}`), rate: burnRate(ser(`codex|${r.window}`), 72)});
-  else if (q.codex?.error) add({key: "codex", p: "codex", name: "Codex", sub: q.codex.error, win: "monthly", left: null});
+  if (q.codex?.disabled) add({key:"codex",p:"codex",name:"Codex",sub:t("quota_source_paused"),win:"weekly",left:null,disabled:true});
+  else if (q.codex && !q.codex.error) {
+    const windows=q.codex.rows.map(r=>{const pts=ser(`codex|${r.window}`),rate=burnRate(pts,r.window==="5h"?1.5:72);return {id:r.window,label:WIN(r.window),left:r.left,reset:r.reset,pts,rate,empty:projectedEmpty({left:r.left,rate,reset:r.reset},now),source:t("from_cli")};});
+    const primary=windows.slice().sort((a,b)=>(a.left??999)-(b.left??999))[0];
+    add({key:"codex",p:"codex",name:"Codex",sub:[q.codex.plan,q.codex.account].filter(Boolean).join(" · "),win:"weekly",left:primary?.left??null,reset:primary?.reset||null,pts:primary?.pts||[],rate:primary?.rate||0,agents:v.runtimes?.Codex?.agents||[],quotaWindows:windows,limitingWindow:primary?.label||null});
+  }
+  else if (q.codex?.error) add({key: "codex", p: "codex", name: "Codex", sub: t("quota_source_error"), win: "weekly", left: null,error:q.codex.error});
   for (const [name, a] of Object.entries(v.antigravity || {})) {
     const agents = (a.runtimes || []).flatMap(rt => v.runtimes?.[rt]?.agents || []);
     if (a.error || !a.rows?.length) { add({key: "agy|" + name, p: "antigravity", name: "Antigravity", sub: `${name} · ${a.error || t("status_off")}`, win: "weekly", left: null, agents}); continue; }
-    for (const r of a.rows) {
-      const wn = /weekly/i.test(r.limit) ? "weekly" : /five hour/i.test(r.limit) ? "5h" : r.limit, n = parseFloat(r.left), k = `agy|${name}|${r.group}|${wn}`;
-      add({key: k, p: "antigravity", name: "Antigravity", sub: `${name} · ${GROUP(r.group)}`, win: wn, left: isNaN(n) ? null : n, reset: r.reset, pts: ser(k), rate: burnRate(ser(k), wn === "5h" ? 1.5 : 24), agents});
+    const groups = new Map();
+    for (const r of a.rows) { const key=String(r.group||"Other"); groups.set(key,[...(groups.get(key)||[]),r]); }
+    for (const [group, rows] of groups) {
+      const windows=rows.map(r=>{
+        const wn=/weekly/i.test(r.limit)?"weekly":/five hour/i.test(r.limit)?"5h":String(r.limit||"other"), n=parseFloat(r.left), k=`agy|${name}|${group}|${wn}`, points=ser(k), rate=burnRate(points,wn==="5h"?1.5:24), reset=r.reset&&+new Date(r.reset)>now?r.reset:null;
+        let empty=rate>0&&!isNaN(n)?new Date(now+n/rate*3600e3):null;
+        if(empty&&(reset&&empty>=new Date(reset)||empty-now>45*86400e3)) empty=null;
+        return {id:wn,label:WIN(wn),left:isNaN(n)?null:n,reset,pts:points,rate,empty,source:t("from_cli")};
+      }).filter(x=>x.left!=null);
+      const primary=windows.slice().sort((a,b)=>a.left-b.left)[0];
+      add({key:`agy|${name}|${group}`,p:"antigravity",name:"Antigravity",sub:`${name} · ${GROUP(group)}`,win:"weekly",left:primary?.left??null,
+        reset:primary?.reset||null,rate:primary?.rate||0,empty:primary?.empty||null,pts:primary?.pts||[],agents,quotaWindows:windows,limitingWindow:primary?.label||null});
     }
   }
-  if (q.openrouter && !q.openrouter.error) {
+  if (q.openrouter?.disabled) add({key:"openrouter",p:"openrouter",name:"OpenRouter",sub:t("quota_source_paused"),win:"daily",left:null,disabled:true});
+  else if (q.openrouter && !q.openrouter.error) {
     const fr = q.openrouter.rows.find(r => r.kind === "free_requests");
     if (fr) add({key: "openrouter", p: "openrouter", name: "OpenRouter", sub: t("or_left", {r: fr.remaining, l: fr.limit}), win: "daily", left: fr.left, reset: fr.reset || nextUtcMidnight().toISOString(), pts: ser("openrouter|free_requests"), rate: burnRate(ser("openrouter|free_requests"), 6)});
   }
+  if(q.copilot?.disabled) add({key:"copilot",p:"copilot",name:"GitHub Copilot",sub:t("quota_source_paused"),win:"monthly",left:null,disabled:true});
+  else if(q.copilot && !q.copilot.error) for(const r of q.copilot.rows||[]) {
+    add({key:`copilot|${r.window}`,p:"copilot",name:"GitHub Copilot",sub:[q.copilot.plan,WIN(r.window)].filter(Boolean).join(" · "),win:r.window,left:r.left==null?null:Number(r.left),leftDisplay:r.unlimited?t("cp_unlimited"):`${r.remaining??0}/${r.limit??0}`,remaining:r.remaining,limit:r.limit,unlimited:r.unlimited,
+      reset:r.reset||null,pts:ser(`copilot|${r.window}`),rate:burnRate(ser(`copilot|${r.window}`),WIN_H[r.window]||720),source:t("from_cli"),agents:(v.runtimes?.Copilot?.agents||[]),planAllowances:q.copilot.allowances||[]});
+  }
+  else if(q.copilot?.error) add({key:"copilot",p:"copilot",name:"GitHub Copilot",sub:t("quota_source_error"),win:"monthly",left:null,error:q.copilot.error});
+  if(q.notebooklm?.disabled) add({key:"notebooklm",p:"notebooklm",name:"NotebookLM",sub:t("quota_source_paused"),win:"weekly",left:null,disabled:true});
+  else if(q.notebooklm && !q.notebooklm.error && q.notebooklm.rows?.length) {
+    const windows=q.notebooklm.rows.map(r=>({id:r.window,label:WIN_SHORT(r.window),left:r.left,reset:r.reset||null,pts:ser(`notebooklm|${r.window}`),source:t("from_cli")}));
+    const primary=windows.slice().sort((a,b)=>(a.left??999)-(b.left??999))[0];
+    add({key:"notebooklm",p:"notebooklm",name:"NotebookLM",sub:t("quota_source_notebooklm"),win:"weekly",left:primary?.left??null,reset:primary?.reset||null,pts:primary?.pts||[],agents:[],quotaWindows:windows,limitingWindow:primary?.label||null,serviceActions:q.notebooklm.actions||[]});
+  } else if(q.notebooklm?.error) add({key:"notebooklm",p:"notebooklm",name:"NotebookLM",sub:t("quota_source_error"),win:"weekly",left:null,error:q.notebooklm.error});
   for (const s of v.services || []) {
     const active = s.status === "connected" || s.status === "manual" && s.configured;
     if (!active) continue;
@@ -2091,13 +2485,84 @@ function lanesModel(v) {
     }
   }
   const ORD = {empty: 0, drain: 1, low: 2, ok: 3, off: 4};
-  return L.sort((a, b) => ORD[a.st] - ORD[b.st] || (a.st === "drain" ? a.empty - b.empty : a.st === "empty" ? (a.reset || 0) - (b.reset || 0) : (a.left ?? 999) - (b.left ?? 999)));
+  const sorted = L.sort((a, b) => ORD[a.st] - ORD[b.st] || (a.st === "drain" ? a.empty - b.empty : a.st === "empty" ? (a.reset || 0) - (b.reset || 0) : (a.left ?? 999) - (b.left ?? 999)));
+  const claudeRows = sorted.filter(l => l.p === "claude"), claudeAt = sorted.findIndex(l => l.p === "claude");
+  if (claudeRows.length > 1) {
+    const rest = sorted.filter(l => l.p !== "claude");
+    const index = Math.min(claudeAt, rest.length);
+    rest.splice(index, 0, ...claudeRows);
+    return rest;
+  }
+  return sorted;
 }
 const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 2880 ? t("in_dd", {d: Math.round(m / 1440)}) : m >= 60 ? t("in_h", {h: Math.floor(m / 60), m: m % 60}) : t("in_m", {m}); };
-const laneTitle = l => `${l.name}${l.sub ? " · " + l.sub : ""} · ${t("tag_" + l.win)}`;
-let RW = {open: new Set(), drawn: false};
+const laneQuotaTag = l => l.quotaWindows?.length>1?t("tag_quota_windows"):WIN_SHORT(l.quotaWindows?.[0]?.id||l.win);
+const laneTitle = l => `${l.name}${l.sub ? " · " + l.sub : ""} · ${laneQuotaTag(l)}`;
+const quotaWindowClass = id => { const c=String(id).replace(/[^a-z0-9_-]/gi,"_"); return /^[0-9]/.test(c)?`w_${c}`:c; };
+let RW = {open: new Set(), drawn: false, hover: null};
+const rwSeriesKey = id => id === "weekly_model" ? "weekly_model" : id === "weekly" ? "weekly" : "5h";
+const rwSeriesOn = id => F.rwSeries?.[rwSeriesKey(id)] !== false;
+function rwValueAt(item, tm) {
+  const points=(item.pts||[]).filter(p=>p[0]<=tm).sort((a,b)=>a[0]-b[0]);
+  let value=item.left, projected=false;
+  if (tm>Date.now()) {
+    const reset=item.reset?+new Date(item.reset):Infinity;
+    if (tm>=reset) value=100;
+    else if (item.rate>0) { value=Math.max(0,(item.left||0)-item.rate*(tm-Date.now())/3600e3); projected=true; }
+  } else if (points.length) {
+    const a=points.at(-1), b=(item.pts||[]).find(p=>p[0]>tm);
+    if (b && b[0]>a[0]) value=a[1]+(b[1]-a[1])*(tm-a[0])/(b[0]-a[0]);
+    else value=a[1];
+  }
+  return {value,projected};
+}
+function rwShowHover(ev, t0, t1) {
+  const track=ev.target.closest?.(".track"), tip=$("rw_tooltip"), card=document.querySelector(".runway");
+  if (!track || !card) return;
+  const rect=track.getBoundingClientRect(), cardRect=card.getBoundingClientRect(), x=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width)), tm=t0+x*(t1-t0), left=x*100+"%";
+  document.querySelectorAll("#rw_lanes .track").forEach(el=>{ el.style.setProperty("--hover-x",left); let c=el.querySelector(".rw-crosshair"); if(!c){c=document.createElement("i");c.className="rw-crosshair";el.append(c);} });
+  const index=+(track.closest(".lane")?.dataset.laneIndex||0), lane=RW.hoverLanes?.[index];
+  if(!lane) return;
+  const date=new Date(tm), time=date.toLocaleString(loc(),{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const windows=lane.quotaWindows?.length?lane.quotaWindows.filter(w=>rwSeriesOn(w.id)).map(w=>({id:w.id,label:w.label,item:w})):lane.left!=null?[{id:"single",label:lane.win||lane.name,item:lane}]:[];
+  const rows=windows.map(({id,label,item})=>{
+    const {value,projected}=rwValueAt(item,tm), color=id==="single"?"--ink-2":id==="weekly_model"?"--amber":id==="weekly"?"--green":"--pen-blue";
+    const reset=item.reset?new Date(item.reset):null, meta=[projected?t("rw_tip_projected"):item.source||t("rw_tip_observed"),reset?`${t("rw_tip_resets")} ${hm(reset)}`:t("rw_tip_unknown")].join(" · ");
+    return `<div class="rw-tip-row"><span class="rw-tip-name"><i class="cw-dot" style="background:var(${color})"></i>${esc(label)}</span><b class="rw-tip-value">${esc(pc(value))}</b><small class="rw-tip-meta">${esc(meta)}</small></div>`;
+  }).join("");
+  tip.innerHTML=`<div class="rw-tip-time">${esc(time)}</div><div class="rw-tip-title">${esc(lane.name)}${lane.sub?` · ${esc(lane.sub)}`:""}</div>${rows||`<div class="rw-tip-meta">${esc(t("status_off"))}</div>`}`;
+  tip.hidden=false;
+  const tx=Math.max(12,Math.min(cardRect.width-tip.offsetWidth-12,ev.clientX-cardRect.left+14));
+  const ty=Math.max(54,Math.min(cardRect.height-tip.offsetHeight-12,ev.clientY-cardRect.top+12));
+  tip.style.left=`${tx}px`;tip.style.top=`${ty}px`;
+  RW.hover=tm;
+}
+function rwHideHover() { const tip=$("rw_tooltip"); if(tip)tip.hidden=true;document.querySelectorAll(".rw-crosshair").forEach(x=>x.remove());RW.hover=null; }
 function laneSvg(l, t0, t1) {
   const X = tm => ((Math.max(t0, Math.min(t1, tm)) - t0) / (t1 - t0) * 1000).toFixed(1), Y = val => (37 - Math.max(0, Math.min(100, val)) / 100 * 33).toFixed(1), now = Date.now();
+  if (l.quotaWindows?.length) {
+    const colors = {five_hour_est:"--pen-blue",five_hour_app:"--pen-blue", "5h":"--pen-blue",weekly:"--green",weekly_model:"--amber"};
+    let out = "";
+    const visibleWindows=l.quotaWindows.filter(win=>rwSeriesOn(win.id));
+    for (const win of visibleWindows) {
+      const color = `var(${colors[win.id]||"--ink-2"})`, reset = win.reset ? +new Date(win.reset) : null;
+      const empty=projectedEmpty(win,now);
+      const hist = (win.pts||[]).filter(p=>p[0]>=t0-3600e3&&p[0]<=now).map(p=>[Math.max(p[0],t0),p[1]]);
+      if (!hist.length || hist.at(-1)[0]<now-60e3) hist.push([now,win.left]);
+      if (hist.length===1) hist.unshift([t0,win.left]);
+      const line = hist.map((p,i)=>`${i?"L":"M"}${X(p[0])} ${Y(p[1])}`).join(" ");
+      out += `<path d="${line}" fill="none" stroke="${color}" stroke-width="${win.id.startsWith("five_hour")||win.id==="5h"?2.4:2}" stroke-linecap="round" stroke-linejoin="round"${win.id==="weekly_model"?` stroke-dasharray="2 3"`:""}/>`;
+      const end = empty ? Math.min(empty,t1) : reset ? Math.min(reset,t1) : t1;
+      if (win.rate>0 && end>now) {
+        const pct = empty ? 0 : Math.max(0,win.left-win.rate*(end-now)/3600e3);
+        out += `<path d="M${X(now)} ${Y(win.left)} L${X(end)} ${Y(pct)}" fill="none" stroke="${color}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+      }
+      if(empty&&empty>=t0&&empty<=t1) out+=`<line x1="${X(empty)}" x2="${X(empty)}" y1="2" y2="38" stroke="var(--amber)" stroke-width="1.7" stroke-dasharray="2 3"/>`;
+      out += `<circle cx="${X(now)}" cy="${Y(win.left)}" r="3.2" fill="${color}" stroke="var(--sheet)" stroke-width="1.5"/>`;
+      if (reset && reset>=t0 && reset<=t1 && visibleWindows.find(other=>other.reset&&+new Date(other.reset)===reset)===win) out += `<line x1="${X(reset)}" x2="${X(reset)}" y1="2" y2="38" stroke="${color}" stroke-width="1.7" stroke-dasharray="${win.id==="weekly_model"?"2 3":"3 3"}"/>`;
+    }
+    return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  }
   if (l.left == null) return "";
   const hist = l.pts.filter(p => p[0] >= t0 - 3600e3 && p[0] <= now).map(p => [Math.max(p[0], t0), p[1]]);
   if (!hist.length || hist.at(-1)[0] < now - 60e3) hist.push([now, l.left]);
@@ -2110,33 +2575,99 @@ function laneSvg(l, t0, t1) {
   let ahead = `<path class="proj" d="M${X(now)} ${Y(l.left)} L${X(end)} ${Y(atEnd)}"/><path class="proj-a" d="M${X(now)} ${Y(l.left)} L${X(end)} ${Y(atEnd)} L${X(end)} 37 L${X(now)} 37 Z"/>`;
   if (l.empty) ahead += `<rect class="dry" x="${X(+l.empty)}" y="2" width="${(X(l.reset ? +l.reset : t1) - X(+l.empty)).toFixed(1)}" height="35"/>`;
   if (l.reset && +l.reset < t1) ahead += `<path class="refill" d="M${X(+l.reset)} ${Y(atEnd)} L${X(+l.reset)} ${Y(100)} L1000 ${Y(100)}"/>`;
+  if (l.empty && +l.empty >= t0 && +l.empty <= t1) ahead += `<line x1="${X(+l.empty)}" x2="${X(+l.empty)}" y1="1" y2="39" stroke="var(--amber)" stroke-width="1.7" stroke-dasharray="2 3"/>`;
+  if (l.reset && +l.reset >= t0 && +l.reset <= t1) ahead += `<line x1="${X(+l.reset)}" x2="${X(+l.reset)}" y1="1" y2="39" stroke="var(--green)" stroke-width="1.7" stroke-dasharray="3 3"/>`;
   return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${area}"/><path class="hist" d="${line}"/>${ahead}</svg>`;
 }
 function laneState(l) {
   if (l.eventOnly) return [t("service_renewal_only"), ""];
+  if (l.manualPending && !["empty","drain","low"].includes(l.st)) return [t("claude_statusline_waiting"), ""];
+  if (l.manualMissing && !["empty","drain","low"].includes(l.st)) return [t("app_weekly_missing"), "warn"];
+  if (l.manualStale) return [t("app_manual_stale"), "warn"];
+  if (l.disabled) return [t("quota_source_paused"), ""];
+  if (l.error) return [t("quota_source_error"), "bad"];
   if (l.idle) return [t("st_idle"), ""];
   if (l.left == null) return [t("status_off"), "off"];
-  if (l.st === "empty") return [l.reset ? t("st_empty", {t: when(l.reset)}) : t("status_empty"), "bad"];
-  if (l.st === "drain") return [t("st_drain", {t: when(l.empty)}), "bad"];
+  if (l.st === "empty") return [l.reset ? t("st_empty", {t: tableResetTime(l.win,l.reset)}) : t("status_empty"), "bad"];
+  if (l.st === "drain") return [t("st_drain", {t: dayHm(l.empty)}), "warn"];
   if (l.warming) return [t("service_warming"), ""];
-  const r = l.reset ? t("st_reset", {d: dur(l.reset - Date.now())}) : t("or_daily");
+  const r = l.reset ? `${t("st_reset", {d: dur(l.reset - Date.now())})} · ${tableResetTime(l.win,l.reset)}` : t("or_daily");
   return [l.st === "low" ? `${t("status_low")} · ${r}` : r, l.st === "low" ? "warn" : ""];
 }
 function laneDetail(l, v) {
+  if (l.p === "copilot" && l.left != null) { const remaining=l.unlimited?t("cp_unlimited"):t("cp_left",{r:l.remaining??0,l:l.limit??0}); const extra=(l.planAllowances||[]).map(x=>`<div><dt>${esc(t(x.kind==="chat"?"cp_allowance_chat":"cp_allowance_completions"))}</dt><dd>${esc(x.unlimited?t("cp_unlimited_allowance"):x.remaining!=null?String(x.remaining):t("status_off"))}</dd></div>`).join(""); return `<dl class="facts"><div><dt>${esc(t("d_left"))}</dt><dd>${esc(remaining)} · ${esc(pc(l.left))}</dd></div><div><dt>${esc(t("d_reset"))}</dt><dd>${esc(l.reset?`${dayHm(l.reset)} · ${t("in_x",{d:dur(l.reset-Date.now())})}`:t("reset_time_unknown"))}</dd></div>${extra}<div><dt>${esc(t("d_src"))}</dt><dd>${esc(t("cp_source"))}</dd></div>${l.agents?.length?`<div><dt>${esc(t("d_agents"))}</dt><dd>${esc(l.agents.join(", "))}</dd></div>`:""}</dl>`; }
   if (l.eventOnly) return `<dl class="facts"><div><dt>${esc(t("d_src"))}</dt><dd>${esc(t("service_renewal_help"))}</dd></div><div><dt>${esc(t("d_reset"))}</dt><dd>${esc(dayHm(l.reset))} · ${esc(t("in_x", {d: dur(l.reset - Date.now())}))}</dd></div></dl>`;
+  if (l.quotaWindows) {
+    const rows = l.quotaWindows.map(x=>[
+      `${x.label}${x.est?` · ${t("est")}`:""}`,
+      `${pc(x.left)} ${t("left")} · ${x.reset?`${t("resets_at",{t:tableResetTime(x.id,x.reset)})} · ${t("in_x",{d:dur(+new Date(x.reset)-Date.now())})}`:t("reset_time_unknown")}${x.source?` · ${x.source}`:""}${x.capturedAt?` · ${t("claude_statusline_reading",{t:ago(x.capturedAt)})}`:""}`
+    ]);
+    if (l.p === "claude" && l.manualMissing) rows.push([t("weekly"),t("app_weekly_missing")]);
+    if (l.p === "claude" && l.manualPending) rows.push([t("weekly"),t("claude_statusline_waiting")]);
+    if (l.p === "claude" && l.manualStale) rows.push([t("weekly"),t("app_manual_stale")]);
+    if (l.p === "claude" && l.manualNoReset) rows.push([t("d_reset"),t("app_manual_no_reset")]);
+    const actionKinds=["audio_overview","video_overview","breakdowns_video","shorts_video","infographic","slides","reports","tables","flashcards","quiz","mindmap","canvas","slides_editing","flashcard_editing","deep_research","fast_research","qna","nos","nos_image_generation","guided_view","document_guide","suggestion_chips"];
+    const actionRows=(l.serviceActions||[]).map(x=>`<tr><th scope="row">${esc(actionKinds.includes(x.kind)?t("notebooklm_action_"+x.kind):`${t("notebooklm_action")} ${x.code??""}`.trim())}</th><td class="${x.available===false?"blocked":"available"}">${esc(x.available===true?t("notebooklm_available"):x.available===false?t("notebooklm_blocked"):t("status_off"))}</td><td>${x.cost_percent==null?"–":esc(`${Number(x.cost_percent).toLocaleString(loc(),{maximumFractionDigits:2})}%`)}</td></tr>`).join("");
+    const href=l.p==="claude"?"#settings/claude":l.agents?.length?"#fallbacks":null;
+    const link=href?`<a class="link" href="${href}">${esc(href==="#fallbacks"?t("bench_chains"):t("app_go"))}</a>`:"";
+    const actions=actionRows?`<details class="quota-actions"><summary>${esc(t("notebooklm_actions"))} · ${(l.serviceActions||[]).length}</summary><div class="quota-actions-scroll"><table><thead><tr><th>${esc(t("notebooklm_action"))}</th><th>${esc(t("notebooklm_availability"))}</th><th>${esc(t("notebooklm_cost"))}</th></tr></thead><tbody>${actionRows}</tbody></table></div></details>`:"";
+    return `<dl class="facts">${rows.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>${actions}${link?`<p class="facts-link">${link}</p>`:""}`;
+  }
   const w = v.window, rows = [[t("d_left"), l.left == null ? "–" : `${l.leftDisplay ? `${l.leftDisplay} · ${pc(l.left)}` : pc(l.left)}${!l.leftDisplay && l.est ? " · " + t("est") : ""}`],
     [t("d_rate"), l.rate > 0 ? (l.rateDisplay || t("d_rate_v", {p: (LANG === "tr" ? "%" : "") + l.rate.toFixed(l.rate < 1 ? 2 : 1) + (LANG === "tr" ? "" : "%")})) : t(l.warming ? "service_warming" : "d_rate_none")],
     [t("d_proj"), l.empty ? `${dayHm(l.empty)} · ${t("in_x", {d: dur(l.empty - Date.now())})}` : t(l.warming ? "service_warming" : "d_proj_never")],
-    [t("d_reset"), l.reset ? `${dayHm(l.reset)} · ${t("in_x", {d: dur(l.reset - Date.now())})}` : t("or_daily")]];
+    [t("d_reset"), l.reset ? `${dayHm(l.reset)} · ${t("in_x", {d: dur(l.reset - Date.now())})}` : l.manualNoReset ? t("reset_time_unknown") : t("or_daily")]];
   if (l.empty && l.reset) rows.push([t("d_gap"), dur(l.reset - l.empty)]);
   if (l.agents?.length) rows.push([t("d_agents"), l.agents.join(", ")]);
   if (l.key === "claude|5h" && w?.cap) rows.push([t("d_src"), t("d_claude_src", {c: usd0(w.cap), s: capSource(w.cap_source), u: usd(w.usd)})]);
-  if (l.typed) rows.push([t("d_src"), t("d_typed", {a: ago(v.quotas.claude.manual.at)})]);
+  if (l.typed) rows.push([t("d_src"), t("app_reset_entered", {a: ago(l.manualAt)})]);
+  if (l.manualMissing || l.manualStale) rows.push([t("d_src"), t(l.manualStale ? "app_manual_stale" : "quota_source_no_manual")]);
+  if (l.manualNoReset) rows.push([t("d_reset"), t("app_manual_no_reset")]);
   const link = l.p === "claude" ? `<a class="link" href="#settings/claude">${esc(t("app_go"))}</a>` : l.agents?.length ? `<a class="link" href="#fallbacks">${esc(t("bench_chains"))}</a>` : "";
-  return `<dl class="facts">${rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl>${link ? `<p class="facts-link">${link}</p>` : ""}`;
+  return `${l.error ? `<details class="q-error" open><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(l.error)}</pre></details>` : ""}<dl class="facts">${rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl>${link ? `<p class="facts-link">${link}</p>` : ""}`;
+}
+function orderRunway(L) {
+  const mode=F.rwSort||"urgency", now=Date.now(), base=new Map(L.map((x,i)=>[x,i]));
+  if(mode==="urgency") return L;
+  const windows=l=>l.quotaWindows?.length?l.quotaWindows:[l];
+  const nextReset=l=>Math.min(...windows(l).map(x=>x.reset?+new Date(x.reset):Infinity));
+  const depletion=l=>Math.min(...windows(l).map(x=>{
+    if(x.empty) return +new Date(x.empty);
+    if(x.rate>0&&x.left!=null){const at=now+x.left/x.rate*3600e3;return x.reset&&at>=+new Date(x.reset)?Infinity:at;}
+    return Infinity;
+  }));
+  return [...L].sort((a,b)=>{
+    const tie=()=>base.get(a)-base.get(b);
+    if(mode==="reset") return nextReset(a)-nextReset(b)||tie();
+    if(mode==="soon") return depletion(a)-depletion(b)||tie();
+    const ar=a.left==null?-Infinity:a.left, br=b.left==null?-Infinity:b.left;
+    return br-ar||tie();
+  });
+}
+function filterRunway(L,v) {
+  const key=F.rwFilter;
+  if(!key) return L;
+  if(key==="empty") return L.filter(l=>l.st==="empty");
+  if(key==="drain") return L.filter(l=>l.st==="drain");
+  if(key==="low") return L.filter(l=>l.st==="low");
+  if(key==="errors") return L.filter(l=>!!l.error);
+  if(key==="missing") return L.filter(l=>l.p==="claude"&&(l.manualMissing||l.manualStale));
+  if(key==="enough") return L.filter(l=>l.st==="ok");
+  if(key==="fallback") {
+    const names=new Set((v.fallback?.rows||[]).filter(r=>r.on!=null).map(r=>r.name));
+    return L.filter(l=>l.agents?.some(name=>names.has(name)));
+  }
+  return L;
 }
 function renderRunway(v, L) {
+  rwHideHover();
+  const filtered=filterRunway(L,v), shown=orderRunway(filtered);
   const span = +(F.rw || 48), now = Date.now(), past = span === 48 ? 10 : 24, t0 = now - past * 3600e3, t1 = now + span * 3600e3;
+  RW.hoverLanes=shown;
+  const filterState=$("rw_filter_state");
+  filterState.hidden=!F.rwFilter;
+  filterState.innerHTML=F.rwFilter?`${esc(t("rw_filter_count",{n:shown.length}))}${shown.length?"":` · ${esc(t("rw_filter_empty"))}`} <button type="button" id="rw_show_all">${esc(t("rw_show_all"))}</button>`:"";
+  $("rw_show_all")?.addEventListener("click",()=>{F.rwFilter=null;save();renderHero(v,L);renderRunway(v,L);});
   const pct = tm => ((tm - t0) / (t1 - t0) * 100).toFixed(2) + "%";
   $("rw_span").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.sp === span));
   // the axis: hours on the short view, days on the long one
@@ -2146,57 +2677,92 @@ function renderRunway(v, L) {
   else { for (let d = sod(new Date(t0 + 86400e3)); +d <= t1; d = addD(d, narrow ? 2 : 1)) ticks.push([+d, d.toLocaleDateString(loc(), {weekday: "short", day: "numeric"})]); }
   $("rw_axis").innerHTML = ticks.filter(([h]) => Math.abs(h - now) > (t1 - t0) * (narrow ? .1 : .05)).map(([h, s]) => `<span style="left:${pct(h)}">${esc(s)}</span>`).join("") + `<span class="now" style="left:${pct(now)}">${esc(t("rec_now"))}</span>`;
   const mk = (tm, cls, label) => { const x = (tm - t0) / (t1 - t0) * 100; return x > 100 ? `<span class="mk ${cls} beyond" style="right:0">${label} ›</span>` : `<span class="mk ${cls} ${x > 84 ? "flip" : ""}" style="left:${x.toFixed(2)}%">${label}</span>`; };
-  $("rw_lanes").innerHTML = L.map((l, i) => {
+  const windowMarks = windows => {
+    const groups = new Map();
+    const put=(tm,kind,x)=>{const key=`${kind}|${tm}`;groups.set(key,{tm,kind,items:[...(groups.get(key)?.items||[]),x]});};
+    for (const x of windows) if (rwSeriesOn(x.id)) {
+      const reset=x.reset?+new Date(x.reset):null, empty=projectedEmpty(x,now);
+      if(reset&&reset>now)put(reset,"reset",x);
+      if(empty&&empty>now+60e3)put(empty,"empty",x);
+    }
+    return [...groups.values()].sort((a,b)=>a.tm-b.tm||a.kind.localeCompare(b.kind)).map(({tm,kind,items})=>{
+      const labels=items.map(x=>WIN_SHORT(x.id)), time=kind==="reset"&&items.every(x=>isFiveHourWindow(x.id))?hm(new Date(tm)):dayHm(new Date(tm));
+      return mk(tm,kind==="empty"?"m-empty":"m-reset",`${icon(kind==="empty"?"empty":"refresh")}<span title="${esc(items.map(x=>x.label).join(" + "))}">${esc(labels.join(" + "))}</span> · ${esc(time)}`);
+    }).join("");
+  };
+  $("rw_lanes").innerHTML = shown.map((l, i) => {
     const [stTxt, stCls] = laneState(l), open = RW.open.has(l.key);
-    const marks = (l.empty && +l.empty > now + 60e3 ? mk(+l.empty, "m-empty", `${icon("empty")}${esc(hm(l.empty))}`) : "") + (l.reset ? mk(+l.reset, "m-reset", `${icon("refresh")}${esc(+l.reset - now > 86400e3 ? l.reset.toLocaleDateString(loc(), {day: "numeric", month: "short"}) : hm(l.reset))}`) : "");
-    return `<li class="lane st-${l.st} p-${l.p} ${l.serviceLane ? "service-lane" : ""} ${open ? "open" : ""}" style="--i:${i}">
+    const marks = l.quotaWindows ? windowMarks(l.quotaWindows) : (l.empty && +l.empty > now + 60e3 ? mk(+l.empty, "m-empty", `${icon("empty")}${esc(dayHm(l.empty))}`) : "") + (l.reset ? mk(+l.reset, "m-reset", `${icon("refresh")}${esc(dayHm(l.reset))}`) : "");
+    const quotaValues = l.quotaWindows?.length ? `<span class="claude-values">${l.quotaWindows.map(x=>`<span class="claude-value" title="${esc(x.label)}"><i class="cw-dot ${quotaWindowClass(x.id)}"></i><b>${esc(WIN_SHORT(x.id))}</b> ${esc(pc(x.left))}${x.est||x.source?`<small>${esc(x.est?t("est"):x.source)}</small>`:""}</span>`).join("")}</span>` : "";
+    const quotaResets = l.quotaWindows?.length ? `<span class="claude-resets">${l.quotaWindows.map(x=>`<span title="${esc(x.label)}">${esc(WIN_SHORT(x.id))} · ${esc(x.reset?tableResetTime(x.id,x.reset):t("reset_time_unknown"))}</span>`).join("")}${l.p==="claude"&&l.manualMissing?`<span class="warn">${esc(t("app_weekly_missing"))}</span>`:""}${l.p==="claude"&&l.manualStale?`<span class="warn">${esc(t("app_manual_stale"))}</span>`:""}</span>` : "";
+    return `<li class="lane st-${l.st} p-${l.p} ${l.quotaWindows?.length ? "quota-group" : ""} ${l.serviceLane ? "service-lane" : ""} ${open ? "open" : ""}" data-lane-index="${i}" style="--i:${i}">
       <button type="button" class="lane-info" aria-expanded="${open}" aria-controls="ld-${i}" data-k="${esc(l.key)}">
-        ${ptile(l.p)}<span class="ln"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></span><span class="tag">${esc(t("tag_" + l.win))}</span>
+        ${ptile(l.p)}<span class="ln"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></span><span class="tag">${esc(laneQuotaTag(l))}</span>
       </button>
       <div class="track" style="--now:${pct(now)}">${laneSvg(l, t0, t1)}${marks}</div>
-      <div class="lane-val"><b class="num">${l.left == null ? "–" : esc(l.leftDisplay || pc(l.left))}</b><span class="${stCls}">${esc(stTxt)}</span></div>
+      <div class="lane-val">${quotaValues||`<b class="num">${l.left == null ? "–" : esc(l.leftDisplay || pc(l.left))}</b>`}${quotaResets||`<span class="${stCls}">${esc(stTxt)}</span>`}</div>
       <div class="lane-detail" id="ld-${i}" ${open ? "" : "hidden"}>${open ? laneDetail(l, v) : ""}</div>
       <span class="sr">${esc(`${laneTitle(l)}: ${l.left == null ? t("status_off") : (l.leftDisplay || pc(l.left)) + " " + t("left")}, ${stTxt}`)}</span></li>`;
   }).join("");
   if (!RW.drawn) { RW.drawn = true; $("rw_lanes").classList.add("intro"); setTimeout(() => $("rw_lanes").classList.remove("intro"), 1600); }
   $("rw_lanes").querySelectorAll(".lane-info").forEach(b => b.onclick = () => { const k = b.dataset.k; RW.open.has(k) ? RW.open.delete(k) : RW.open.add(k); renderRunway(v, L); $("rw_lanes").querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); });
-  $("rw_legend").innerHTML = `<span><i class="lg-hist"></i>${esc(t("lg_hist"))}</span><span><i class="lg-proj"></i>${esc(t("lg_pace"))}</span><span><i class="lg-dry"></i>${esc(t("lg_dry"))}</span><span>${icon("refresh", "sm")}${esc(t("lg_reset"))}</span>`
+  const has5h=shown.some(x=>x.quotaWindows?.some(w=>rwSeriesKey(w.id)==="5h")), hasWeekly=shown.some(x=>x.quotaWindows?.some(w=>rwSeriesKey(w.id)==="weekly")), hasModel=shown.some(x=>x.quotaWindows?.some(w=>rwSeriesKey(w.id)==="weekly_model"));
+  const legend=(key,label,dot)=>`<button type="button" class="claude-chart-key" data-rw-series="${key}" aria-pressed="${F.rwSeries?.[key]!==false}" aria-label="${esc(label)}">${dot}${esc(label)}</button>`;
+  $("rw_legend").innerHTML = `<span><i class="lg-hist"></i>${esc(t("lg_hist"))}</span><span><i class="lg-proj"></i>${esc(t("lg_pace"))}</span><span><i class="lg-dry"></i>${esc(t("lg_dry"))}</span><span>${icon("refresh", "sm")}${esc(t("lg_reset"))}</span>${has5h?legend("5h",t("quota_legend_5h"),'<i class="cw-dot w_5h"></i>'):""}${hasWeekly?legend("weekly",t("quota_legend_week"),'<i class="cw-dot weekly"></i>'):""}${hasModel?legend("weekly_model",t("quota_legend_model"),'<i class="cw-dot weekly_model"></i>'):""}`
     + (v.window?.cap ? `<span class="lg-note">${esc(t("est"))}: Claude ${esc(t("cap"))} ${esc(usd0(v.window.cap))} · ${esc(capSource(v.window.cap_source))}</span>` : "")
+    + `<span class="lg-note">${esc(t("rw_claude_weekly_note"))} <a class="link" href="#settings/claude">${esc(t("app_go"))}</a></span>`
     + ((v.services || []).some(s => s.status === "connected" || s.status === "manual" && s.configured) ? `<span class="lg-note">${esc(t("service_runway_source"))}</span>` : "");
+  $("rw_legend").querySelectorAll("button[data-rw-series]").forEach(b=>b.onclick=()=>{F.rwSeries={...(F.rwSeries||{}),[b.dataset.rwSeries]:b.getAttribute("aria-pressed")!=="true"};save();renderRunway(v,L);});
+  $("rw_lanes").onpointermove=e=>rwShowHover(e,t0,t1);
+  $("rw_lanes").onpointerleave=rwHideHover;
 }
 $("rw_span").querySelectorAll("button").forEach(b => b.onclick = () => { F.rw = +b.dataset.sp; save(); safe(renderFirst); });
+$("rw_sort").onchange = e => { F.rwSort = e.target.value; save(); safe(renderFirst); };
 function renderHero(v, L) {
-  const bad = L.filter(l => l.st === "drain" || l.st === "empty"), low = L.filter(l => l.st === "low"), ok = L.filter(l => l.st === "ok"), fb = v.fallback;
+  const bad = L.filter(l => l.st === "drain" || l.st === "empty"), low = L.filter(l => l.st === "low"), ok = L.filter(l => l.st === "ok"), errors = L.filter(l => l.error), fb = v.fallback;
+  const missingClaudeWeekly = L.some(l => l.p === "claude" && (l.manualMissing || l.manualStale));
   const on = fb ? fb.rows.filter(r => r.on != null) : [];
   const nE = L.filter(l => l.st === "empty").length, nD = bad.length - nE;
-  const h = nE ? t(nE === 1 ? "h_empty1" : "h_emptyn", {n: nE}) + (nD ? " " + t("h_more", {n: nD}) : "") : nD ? t(nD === 1 ? "h_one" : "h_many", {n: nD}) : low.length ? t("h_low", {n: low.length}) : t("h_ok");
-  $("hero").className = "hero " + (bad.length ? "is-bad" : low.length ? "is-low" : "is-ok");
+  const h = nE ? t(nE === 1 ? "h_empty1" : "h_emptyn", {n: nE}) + (nD ? " " + t("h_more", {n: nD}) : "") : nD ? t(nD === 1 ? "h_one" : "h_many", {n: nD}) : low.length ? t("h_low", {n: low.length}) : errors.length ? t("h_source_error", {x: errors[0].name}) : missingClaudeWeekly ? t("h_manual_missing") : t("h_ok");
+  $("hero").className = "hero " + (bad.length ? "is-bad" : low.length || errors.length || missingClaudeWeekly ? "is-low" : "is-ok");
   if ($("hero_h").textContent !== h) $("hero_h").textContent = h;
   const f = bad[0];
-  let sub = f ? (f.st === "empty" ? t("h_sub_empty", {x: `<b>${esc(laneTitle(f))}</b>`, r: esc(f.reset ? hm(f.reset) : "?")})
-      : t("h_sub_drain", {x: `<b>${esc(laneTitle(f))}</b>`, at: `<b class="bad">${esc(hm(f.empty))}</b>`, r: esc(f.reset ? hm(f.reset) : "?"), gap: esc(f.reset ? dur(f.reset - f.empty) : "")}))
-    : low[0] ? t("h_sub_low", {x: `<b>${esc(laneTitle(low[0]))}</b>`, p: esc(pc(low[0].left))}) : t("h_sub_ok");
+  let sub = f ? (f.st === "empty" ? t("h_sub_empty", {x: `<b>${esc(laneTitle(f))}</b>`, r: esc(f.reset ? dayHm(f.reset) : "?")})
+      : t("h_sub_drain", {x: `<b>${esc(laneTitle(f))}</b>`, at: `<b class="bad">${esc(dayHm(f.empty))}</b>`, r: esc(f.reset ? dayHm(f.reset) : "?"), gap: esc(f.reset ? dur(f.reset - f.empty) : "")}))
+    : low[0] ? t("h_sub_low", {x: `<b>${esc(laneTitle(low[0]))}</b>`, p: esc(pc(low[0].left))}) : errors[0] ? `${esc(t("h_source_error_sub"))} <a class="link" href="#settings/usage">${esc(t("app_go"))}</a>` : missingClaudeWeekly ? `${esc(t("h_manual_missing_sub"))} <a class="link" href="#settings/claude">${esc(t("app_go"))}</a>` : t("h_sub_ok");
   sub += " " + (fb ? (on.length ? t("lead_bench_on", {n: on.length, x: on.map(r => `<b>${esc(r.name)}</b>`).join(", ")}) : esc(t("lead_bench_none"))) : "");
   if ($("hero_sub").innerHTML !== sub) $("hero_sub").innerHTML = sub;
-  const tl = [[nE, "bad", "tl_empty", "empty"], [nD, "bad", "tl_drain", "empty"], [low.length, "warn", "tl_low", "low"], [ok.length, "ok", "tl_ok", "ok"], [on.length, "fb", "tl_fb", "swap"]].filter(x => x[0] || x[2] === "tl_ok");
-  $("tally").innerHTML = tl.map(([n, c, k, ic]) => `<li class="${c}">${icon(ic)}<b class="num">${n}</b>${esc(t(k))}</li>`).join("");
+  const tl = [[nE,"bad","tl_empty","empty","empty"],[nD,"warn","tl_drain","empty","drain"],[low.length,"warn","tl_low","low","low"],[errors.length,"warn","tl_error","warn","errors"],[missingClaudeWeekly?1:0,"warn","tl_missing","info","missing"],[ok.length,"ok","tl_ok","ok","enough"],[on.length,"fb","tl_fb","swap","fallback"]].filter(x=>x[0]||x[2]==="tl_ok");
+  const accents={bad:"--pen-red",warn:"--amber",ok:"--green",fb:"--pen-blue"};
+  $("tally").innerHTML=tl.map(([n,c,k,ic,filter])=>`<button type="button" class="tally-filter ${c}" data-rw-filter="${filter}" style="--tally-accent:var(${accents[c]})" aria-pressed="${F.rwFilter===filter}" aria-label="${n} ${esc(t(k+"_filter"))}" title="${esc(t(k+"_filter"))}">${icon(ic)}<b class="num">${n}</b>${esc(t(k))}</button>`).join("");
+  $("tally").querySelectorAll("button[data-rw-filter]").forEach(b=>b.onclick=()=>{F.rwFilter=F.rwFilter===b.dataset.rwFilter?null:b.dataset.rwFilter;save();renderHero(v,L);renderRunway(v,L);});
   // the next thing that happens, counted down
-  const ev = L.flatMap(l => [l.empty && {at: +l.empty, txt: t("nx_empty", {x: laneTitle(l)}), bad: true}, l.reset && l.left != null && {at: +l.reset, txt: t("nx_reset", {x: laneTitle(l)})}]).filter(e => e && e.at > Date.now()).sort((a, b) => a.at - b.at);
-  NEXT_EV = ev[0] || null; tickNext();
+  const events = L.flatMap(l => l.quotaWindows ? l.quotaWindows.flatMap(x=>{const name=[l.name,l.sub,x.label].filter(Boolean).join(" · "),empty=projectedEmpty(x);return [empty&&{at:empty,txt:t("nx_empty",{x:name}),bad:true,refill:name},x.reset&&{at:+new Date(x.reset),txt:t("nx_reset",{x:name}),refill:name}]}) : [l.empty && {at: +l.empty, txt: t("nx_empty", {x: laneTitle(l)}), bad: true,refill:laneTitle(l)}, l.reset && l.left != null && {at: +l.reset, txt: t("nx_reset", {x: laneTitle(l)}),refill:laneTitle(l)}]).filter(e => e && e.at > Date.now()).sort((a, b) => a.at - b.at);
+  const ev=[];
+  for(const e of events){const twin=ev.find(x=>x.at===e.at&&!!x.bad===!!e.bad);if(twin){twin.refill=[twin.refill,e.refill].filter(Boolean).join(", ");twin.txt=t(twin.bad?"nx_empty":"nx_reset",{x:twin.refill});}else ev.push({...e});}
+  NEXT_EV = ev[0] || null; NEXT_AFTER = ev[1] || null; NEXT_DEPLETION=ev.find(e=>e.bad)||null; tickNext();
 }
-let NEXT_EV = null;
-function tickNext() {
-  const e = NEXT_EV;
-  if (!e) { $("next").innerHTML = ""; return; }
+let NEXT_EV = null, NEXT_AFTER = null, NEXT_DEPLETION=null;
+function paintCountdown(card,e,label,after=null,isRunout=false) {
+  if(!e){card.innerHTML="";return;}
   const m = Math.max(0, Math.round((e.at - Date.now()) / 60000)), d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60), mm = m % 60;
   const big = d ? `<b>${d}</b><small>${esc(t("u_d"))}</small><b>${hh}</b><small>${esc(t("u_h"))}</small>` : `<b>${hh}</b><small>${esc(t("u_h"))}</small><b>${String(mm).padStart(2, "0")}</b><small>${esc(t("u_m"))}</small>`;
-  $("next").className = "next" + (e.bad ? " bad" : "");
-  $("next").innerHTML = `<span class="nx-k">${esc(t("nx_label"))}</span><span class="nx-big num">${big}</span><span class="nx-t">${esc(e.txt)}</span><span class="nx-at">${esc(dayHm(new Date(e.at)))}</span>`;
+  const urgent=isRunout&&e.at-Date.now()<3600e3;
+  card.className=`next ${isRunout||e.bad?"nx-runout":"nx-reset"}${urgent?" is-urgent":""}`;
+  const afterMarkup=after?`<div class="nx-after"><span class="nx-after-k">${esc(t("nx_after"))}</span><b>${esc(after.txt)}</b><small>${esc(t("in_x",{d:dur(after.at-Date.now())}))} · ${esc(dayHm(new Date(after.at)))}</small></div>`:"";
+  card.innerHTML = `<span class="nx-k">${esc(label)}</span><span class="nx-big num">${big}</span><span class="nx-t">${esc(e.txt)}</span><span class="nx-at">${esc(dayHm(new Date(e.at)))}</span>${isRunout?`<span class="nx-hint">${esc(t("nx_runout_hint"))}</span>`:""}${afterMarkup}`;
+}
+function tickNext() {
+  paintCountdown($("next"),NEXT_EV,t("nx_label"),NEXT_AFTER,false);
+  paintCountdown($("next_depletion"),NEXT_DEPLETION,t("nx_runout_label"),null,true);
 }
 setInterval(() => { if (NEXT_EV && !document.hidden) tickNext(); }, 20000);
 const serviceStatusText = s => t(({connected:"service_connected",needs_auth:"service_needs_auth",manual:"service_manual",error:"service_error",unavailable:"service_unavailable"})[s] || "service_unknown");
 const serviceFmt = n => Number(n).toLocaleString(loc(), {maximumFractionDigits: 2});
 const serviceDate = d => { if (!d) return ""; const x = new Date(d); return isNaN(x) ? String(d) : x.toLocaleString(loc(), {dateStyle:"medium", timeStyle:"short"}); };
+const serviceUnit = unit => { const raw=String(unit||""); const key=raw.trim().toLowerCase(); const localized=LANG==="tr"?{characters:"karakter",credits:"kredi",downloads:"indirme"}:{karakter:"characters",kredi:"credits",indirme:"downloads"}; return localized[key]||raw; };
+Object.assign(I18N.en,{service_last_read:"Last reading",service_rates:"Rates"});
+Object.assign(I18N.tr,{service_last_read:"Son ölçüm",service_rates:"Tarifeler"});
 function servicePrimary(s) {
   const provider = s.provider || s.id;
   if (provider === "suno" && s.balance != null) return [t("service_suno_balance"), `${serviceFmt(s.balance)} ${t("service_credits")}`];
@@ -2209,33 +2775,54 @@ function servicePrimary(s) {
   if (s.configured && s.used != null) return [t("service_used"), `${serviceFmt(s.used)} ${s.unit || "credits"}`];
   return [t("service_not_configured"), ""];
 }
+function serviceEntitlementName(x) {
+  if (x.kind === "model") return t("service_ent_model", {name:x.name || ""});
+  const id = "service_ent_" + String(x.kind || "").replace(/[^a-z0-9_]/gi, "_");
+  const localized = t(id);
+  return localized === id ? t("service_ent_unknown", {name:String(x.kind || "").replaceAll("_", " ")}) : localized;
+}
+function serviceAllowanceValue(x) {
+  const unit = serviceUnit(x.unit || "credits");
+  if (x.limit != null && x.used != null) return `${serviceFmt(x.used)} / ${serviceFmt(x.limit)} ${unit} · ${serviceFmt(x.remaining ?? Math.max(0,x.limit-x.used))} ${t("service_remaining").toLocaleLowerCase(loc())}`;
+  if (x.remaining != null) return `${serviceFmt(x.remaining)} ${unit}`;
+  return t("service_unknown");
+}
 function serviceCard(s) {
-  const provider = s.provider || s.id;
-  const [label, value] = servicePrimary(s), bits = [];
-  if (s.method) bits.push(`${t("service_via")}: ${t(s.method === "cli" ? "service_cli" : "service_api")}`);
-  if (provider === "higgsfield" && s.count != null) bits.push(`${serviceFmt(s.count)} ${t("service_generations")}`);
+  const provider = s.provider || s.id, [label, value] = servicePrimary(s), meta = [], stats = [];
+  const via = s.method === "cli" ? t("service_cli") : s.method === "api" ? t("service_api") : s.status === "manual" ? t("service_manual") : serviceStatusText(s.status);
+  meta.push([t("service_via"),via]);
+  if (provider === "higgsfield" && s.count != null) stats.push([serviceFmt(s.count),t("service_generations")]);
   if (provider === "tinyfish" && s.activity) {
-    if (s.activity.searches != null) bits.push(`${serviceFmt(s.activity.searches)} ${t("service_searches_30d")}`);
-    if (s.activity.fetches != null) bits.push(`${serviceFmt(s.activity.fetches)} ${t("service_fetches_30d")}`);
-    const rates = (s.rates || []).filter(r => Number(r.unit_amount) > 0 && /Agent|Browser|Research|Monitor/i.test(r.label)).slice(0, 3);
-    if (rates.length) bits.push(rates.map(r => `${r.label.replace("TinyFish ", "")}: ${r.currency === "USD" ? "$" : ""}${r.unit_amount}/${r.per}`).join(" · "));
+    if (s.activity.searches != null) stats.push([serviceFmt(s.activity.searches),t("service_searches_30d")]);
+    if (s.activity.fetches != null) stats.push([serviceFmt(s.activity.fetches),t("service_fetches_30d")]);
   }
-  if (provider === "higgsfield" && s.has_more) bits.push(t("service_usage_period") + ": 1000+ rows");
-  if (s.limit != null && provider !== "elevenlabs") bits.push(`${t("service_limit")}: ${serviceFmt(s.limit)} ${s.unit || ""}`);
-  if (s.reset_at) bits.push(`${t("service_reset")}: ${serviceDate(s.reset_at)}`);
-  if (provider === "astro" && s.cost != null) bits.push(`${t("service_cost")}: ${serviceFmt(s.cost)} ${s.currency || "USD"}`);
-  if (s.at) bits.push(t("service_updated", {t: serviceDate(s.at)}));
+  if (provider === "higgsfield" && s.has_more) meta.push([t("service_usage_period"),"1000+"]);
+  if (s.limit != null && provider !== "elevenlabs") meta.push([t("service_limit"),`${serviceFmt(s.limit)} ${serviceUnit(s.unit)}`]);
+  if (s.reset_at) meta.push([s.reset_estimated?t("service_reset_estimated"):t("service_reset"),serviceDate(s.reset_at)]);
+  if (s.renewal) meta.push([t("service_renewal"),serviceDate(s.renewal)]);
+  if (s.billing_period === "year") meta.push([t("service_billing_cycle"),t("service_billing_annual")]);
+  else if (s.billing_period === "month") meta.push([t("service_billing_cycle"),t("service_billing_monthly")]);
+  if (s.overage != null) meta.push([t("service_overage"),`${serviceFmt(s.overage)} ${t("service_chars_used")}`]);
+  if (s.character_refresh_period) meta.push([t("service_refresh_cycle"),String(s.character_refresh_period).replaceAll("_"," ")]);
+  if (s.max_credit_limit_extension != null) meta.push([t("service_credit_extension"),serviceFmt(s.max_credit_limit_extension)]);
+  if (provider === "astro" && s.cost != null) meta.push([t("service_cost"),`${serviceFmt(s.cost)} ${s.currency || "USD"}`]);
+  if (s.at) meta.push([t("service_last_read"),serviceDate(s.at)]);
+  const rates=provider === "tinyfish"?(s.rates||[]).filter(r=>Number(r.unit_amount)>0&&/Agent|Browser|Research|Monitor/i.test(r.label)).slice(0,4):[];
   const p = s.limit > 0 && s.used != null ? Math.max(0, Math.min(100, s.used / s.limit * 100)) : null;
   const iconName = ({tinyfish:"timeline", elevenlabs:"spend", higgsfield:"spend", astro:"clock", suno:"overview", capcut:"fallbacks"})[provider] || "plug";
-  const cycleAt = s.reset_at || s.renewal;
-  const cycleLabel = s.reset_at ? t("service_cycle_reset") : t("service_cycle_renewal");
   const status = s.status === "manual" ? (s.configured ? t("service_configured") : t("service_manual")) : serviceStatusText(s.status);
   const pct = p == null ? "" : (p < 1 ? p.toFixed(2) : Math.round(p));
-  const meter = p == null ? "" : `<div class="svc-meter" role="progressbar" aria-label="${esc(t("service_remaining_pct", {p:pct}))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.toFixed(2)}"><i style="width:${p}%"></i></div><div class="svc-meter-label"><span>${esc(s.used != null && s.limit != null ? `${serviceFmt(s.used)} / ${serviceFmt(s.limit)} ${s.unit || ""} ${t("service_used").toLocaleLowerCase(loc())}` : "")}</span><b>${esc(t("service_remaining_pct", {p:pct}))}</b></div>`;
-  const cycle = cycleAt ? `<div class="svc-cycle">${icon("clock")}<span>${esc(cycleLabel)}</span><b>${esc(serviceDate(cycleAt))}</b></div>` : "";
+  const meter = p == null ? "" : `<div class="svc-meter" role="progressbar" aria-label="${esc(t("service_remaining_pct", {p:pct}))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.toFixed(2)}"><i style="width:${p}%"></i></div><div class="svc-meter-label"><span>${esc(s.used != null && s.limit != null ? `${serviceFmt(s.used)} / ${serviceFmt(s.limit)} ${serviceUnit(s.unit)} ${t("service_used").toLocaleLowerCase(loc())}` : "")}</span><b>${esc(t("service_remaining_pct", {p:pct}))}</b></div>`;
+  const statsHtml=stats.length?`<div class="svc-stats">${stats.map(([n,k])=>`<div class="svc-stat"><b>${esc(n)}</b><span>${esc(k)}</span></div>`).join("")}</div>`:"";
+  const metaHtml=meta.length?`<dl class="svc-meta">${meta.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:"";
+  const allowances=s.allowances||[];
+  const allowanceHtml=allowances.length?`<section class="svc-allowances" aria-label="${esc(t("service_allowances"))}"><h4>${esc(t("service_allowances"))}</h4><dl>${allowances.map(x=>{const id="service_ent_"+x.kind,label=t(id)===id?t("service_ent_unknown",{name:String(x.kind).replaceAll("_"," ")}):t(id),period={monthly:"service_period_monthly",purchased:"service_period_purchased",plan:"service_period_plan"}[x.period];return `<div><dt>${esc(label)}${period?`<small>${esc(t(period))}</small>`:""}${x.reset_at?`<small>${esc(t(x.reset_estimated?"service_reset_estimated":"service_reset"))} · ${esc(serviceDate(x.reset_at))}</small>`:""}<small>${esc(t(x.source==="cli"?"service_source_cli":"service_source_subscription"))}</small></dt><dd>${esc(serviceAllowanceValue(x))}</dd></div>`}).join("")}</dl></section>`:"";
+  const entitlements=s.entitlements||[];
+  const entitlementHtml=entitlements.length?`<details class="svc-entitlements"><summary>${esc(t("service_entitlements"))} · ${entitlements.length}</summary><ul>${entitlements.map(x=>`<li><span>${esc(serviceEntitlementName(x))}<small>${esc(t(x.source==="plan"?"service_source_plan":x.source==="cli"?"service_source_cli":"service_source_subscription"))}</small></span><b>${esc(x.included===false?t("service_not_included"):t("service_included"))}</b></li>`).join("")}</ul></details>`:"";
+  const ratesHtml=rates.length?`<details class="svc-rates"><summary>${esc(t("service_rates"))}</summary><p>${esc(rates.map(r=>`${r.label.replace("TinyFish ","")}: ${r.currency === "USD" ? "$" : ""}${r.unit_amount}/${r.per}`).join(" · "))}</p></details>`:"";
   return `<article class="service-card kind-${esc(s.kind || "credits")}"><div class="svc-head"><div class="svc-ident"><span class="service-mark">${icon(iconName)}</span><div><b class="svc-name">${esc(s.name)}</b><div class="svc-sub">${esc(s.plan || label)}</div></div></div><span class="badge ${s.status === "connected" ? "ok" : s.status === "error" ? "empty" : "off"}">${esc(status)}</span></div>
-    ${value ? `<div class="svc-val num">${esc(value)}</div>` : s.error ? `<div class="svc-val svc-error">${esc(t("service_error"))}</div>` : `<div class="svc-val">${esc(t(s.status === "needs_auth" ? "service_needs_auth" : "service_not_configured"))}</div>`}
-    ${meter}${cycle}${bits.length ? `<div class="svc-note">${bits.map(esc).join(" · ")}</div>` : ""}${s.error ? `<div class="svc-note error">${esc(s.error)}</div>` : ""}</article>`;
+    <div class="svc-metric"><span class="svc-label">${esc(label)}</span><div class="svc-val num">${esc(value || t(s.status === "needs_auth" ? "service_needs_auth" : s.error ? "service_error" : "service_not_configured"))}</div></div>
+    ${statsHtml}${meter}${allowanceHtml}${metaHtml}${entitlementHtml}${ratesHtml}${s.error ? `<details class="quota-source-error"><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(s.error)}</pre></details>` : ""}</article>`;
 }
 function renderServiceCards(v) {
   const xs = (v.services || []).filter(s => s.status === "connected" || s.status === "manual" && s.configured || s.status === "error" && (s.api_key_saved || s.preference === "cli" || s.preference === "api"));
@@ -2290,14 +2877,15 @@ function renderServiceSetup(v) {
     if (methods.includes("api")) sourceChoices.push(["api", "service_api"]);
     if (methods.includes("manual")) sourceChoices.push(["manual", "service_manual_only"]);
     const cliState = cliFailed
-      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t(isElevenLabs ? "settings_elevenlabs_key_error" : "settings_cli_status_error"))}${s.error ? ` · ${esc(s.error)}` : ""}</span>${!isElevenLabs ? `<button class="btn" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : "settings_cli_reconnect"))}</button>` : ""}</div>`
+      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t(isElevenLabs ? "settings_elevenlabs_key_error" : "settings_cli_status_error"))}</span>${!isElevenLabs ? `<button class="btn" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : "settings_cli_reconnect"))}</button>` : ""}</div>`
       : needsLogin
         ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>${esc(t("service_needs_auth"))}</span><button class="btn primary" type="button" data-provider-login="${id}" ${s.login_pending ? "disabled" : ""}>${esc(t(s.login_pending ? "service_login_pending" : isSuno ? "service_suno_login" : "service_login_start"))}</button></div>`
         : needsElevenLabsKey ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>${esc(t("settings_elevenlabs_key_needed"))}</span></div>`
         : cliLogged ? `<div class="connection-state"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>${esc(t("service_cli_auth"))}: ${esc(t("service_connected"))}${activeMethod ? ` · ${esc(t("service_via"))}: ${esc(activeMethod)}` : ""}</span></div>` : "";
+    const cliError = cliFailed && s.error ? `<details class="quota-source-error"><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(s.error)}</pre></details>` : "";
     const apiError = s.status === "error" && s.api_key_saved && choice !== "cli" && !cliFailed
-      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t("settings_api_status_error"))} · ${esc(s.error || "")}</span></div>` : "";
-    return `<div class="connection-source">${provider.cli_note ? `<p class="set-help">${esc(t(provider.cli_note))}</p>` : ""}<form class="connection-choice" data-service-preference="${id}"><label><span>${esc(t("service_data_path"))}</span><select name="preference" aria-label="${esc(t("service_data_path"))}">${sourceChoices.map(([value, labelKey]) => `<option value="${value}" ${choice === value ? "selected" : ""}>${esc(t(labelKey))}</option>`).join("")}</select></label></form>${activeMethod ? `<div class="connection-state">${esc(t("service_via"))}: ${esc(activeMethod)}</div>` : ""}${cliState}${apiError}</div>`;
+      ? `<div class="connection-state error"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg><span>${esc(t("settings_api_status_error"))}</span></div><details class="quota-source-error"><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(s.error || "")}</pre></details>` : "";
+    return `<div class="connection-source">${provider.cli_note ? `<p class="set-help">${esc(t(provider.cli_note))}</p>` : ""}<form class="connection-choice" data-service-preference="${id}"><label><span>${esc(t("service_data_path"))}</span><select name="preference" aria-label="${esc(t("service_data_path"))}">${sourceChoices.map(([value, labelKey]) => `<option value="${value}" ${choice === value ? "selected" : ""}>${esc(t(labelKey))}</option>`).join("")}</select></label></form>${activeMethod ? `<div class="connection-state">${esc(t("service_via"))}: ${esc(activeMethod)}</div>` : ""}${cliState}${cliError}${apiError}</div>`;
   };
   const mcp = v.agent_mcp || {}, providers = mcp.providers || [];
   const mcpCards = providers.map(p => `<section class="mcp-provider"><header class="mcp-provider-head"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg><div><b>${esc(p.name)}</b><p>${esc(t(p.hint || "service_mcp_auth"))}</p></div></header><div class="mcp-client-list">${Object.entries(p.clients || {}).map(([client, c]) => {
@@ -2464,8 +3052,9 @@ function calEvents(v) {
     if (w.full_before_end) push(w.full_at, {p: "claude", warn: true, label: t("ev_claude_fill"), short: t("ev_fill_s")});
   }
   for (const rw of v.recent_windows || []) if (!rw.active) push(rw.close, {p: "claude", minor: true, label: t("ev_claude_5h_past", {usd: usd(rw.usd)}), short: t("h5_short")});
-  const wr = q.claude?.manual?.weekly_reset;
-  if (wr && !isNaN(new Date(wr))) { const base = +new Date(wr), wk = 7 * 86400e3; for (let k = Math.floor((Date.now() - 50 * 86400e3 - base) / wk); base + k * wk < Date.now() + 50 * 86400e3; k++) push(base + k * wk, {p: "claude", label: t("ev_claude_week"), short: t("week_short"), big: true}); }
+  const wr = q.claude?.manual?.weekly_reset, cliWr = v.quota_sources?.claude?.statusline?.reading?.weekly?.reset;
+  if (cliWr && !isNaN(new Date(cliWr))) push(cliWr, {p: "claude", label: t("ev_claude_week"), short: t("week_short"), big: true});
+  else if (wr && !isNaN(new Date(wr))) { const base = +new Date(wr), wk = 7 * 86400e3; for (let k = Math.floor((Date.now() - 50 * 86400e3 - base) / wk); base + k * wk < Date.now() + 50 * 86400e3; k++) push(base + k * wk, {p: "claude", label: t("ev_claude_week"), short: t("week_short"), big: true}); }
   if (q.codex && !q.codex.error) for (const r of q.codex.rows) push(r.reset, {p: "codex", label: t("ev_codex", {w: WIN(r.window)}), short: WIN(r.window), left: r.left, big: true});
   for (const [name, a] of Object.entries(v.antigravity || {})) for (const r of a.rows || []) {
     const wn = /weekly/i.test(r.limit) ? "weekly" : /five hour/i.test(r.limit) ? "5h" : r.limit, n = parseFloat(r.left);
@@ -2539,7 +3128,7 @@ function renderCal(v) {
     + (shown.length ? `<ul>${shown.map(e => `<li class="${e.at < Date.now() ? "done" : ""} ${e.warn ? "warn" : ""}"><time>${esc(hm(e.at))}</time>${PTILE(e.p)}<span>${esc(e.label)}</span>${e.left != null ? `<span class="aside">${esc(t("left_x", {p: pc(e.left)}))}</span>` : e.warn ? badge("empty", t("est")) : ""}</li>`).join("")}</ul>`
       : `<p class="state" style="padding:4px 0">${esc(t(isToday && dl.length ? "day_none_left" : "day_none"))}</p>`)
     + (gone.length ? `<button type="button" class="link cal-past" id="cal_past">${esc(t(CAL.past ? "day_hide_past" : "day_show_past", {n: gone.length}))}</button>` : "")
-    + (!v.quotas?.claude?.manual?.weekly_reset ? `<p class="cal-hint">${icon("info", "sm")} <a class="link" href="#settings/claude">${esc(t("no_weekly"))}</a></p>` : "")
+    + (!v.quota_sources?.claude?.statusline?.configured && !v.quotas?.claude?.manual?.weekly_reset && !v.quota_sources?.claude?.statusline?.reading?.weekly?.reset ? `<p class="cal-hint">${icon("info", "sm")} <a class="link" href="#settings/claude">${esc(t("no_weekly"))}</a></p>` : "")
     + `<div class="cal-legend"><span>${ptile("claude", true)}Claude</span><span>${ptile("codex", true)}Codex</span><span>${ptile("antigravity", true)}Antigravity</span><span>${ptile("openrouter", true)}OpenRouter</span><span>${PTILE("fb")}${esc(t("cal_fb"))}</span><span>${ptile("other", true)}${esc(t("service_title"))}</span><span><i class="tone-sw"></i>${esc(t("cal_tone"))}</span></div>`;
 }
 $("cal_mode").querySelectorAll("button").forEach(b => b.onclick = () => { F.cal = b.dataset.cm; save(); CAL.anchor = CAL.sel; safe(renderCal); });
@@ -2564,7 +3153,7 @@ const sessions = v => v.sessions.filter(r => F.kinds.includes(r.kind) && r[F.spa
 const nameOf = r => r.title || (r.agent ? `${r.agent} · ${r.issue || t("no_issue")}${r.issue_title ? " — " + r.issue_title : ""}` : r.task ? `${t("k_scheduled")}: ${r.task}` : r.first_message) || r.id.slice(0, 8);
 // ---------- sections ----------
 const VIEWS = ["overview", "fallbacks", "spend", "agents", "settings"];
-const SUBS = {spend: ["summary", "sessions"], agents: ["models", "runs"]};
+const SUBS = {spend: ["summary", "sessions", "jobs"], agents: ["models", "runs"]};
 const SETTING_SUBS = ["general", "usage", "integrations", "tools", "monitoring", "keyboard", "claude", "reminders", "sources", "switches", "keys"];
 function renderControls(v) {
   const view = F.view;
@@ -2585,7 +3174,8 @@ function renderControls(v) {
   const kinds = KINDS.filter(k => v.multica || k !== "multica");
   $("kinds").innerHTML = kinds.map(k => `<button type="button" class="chip" data-k="${k}" aria-pressed="${F.kinds.includes(k)}"><i class="sw" style="background:var(${KVAR(k)})"></i>${esc(t("k_" + k))}</button>`).join("");
   $("kinds").querySelectorAll("button").forEach(b => b.onclick = () => { const k = b.dataset.k; F.kinds = F.kinds.includes(k) ? F.kinds.filter(x => x !== k) : [...F.kinds, k]; save(); draw(); });
-  $("span").hidden = $("kinds").hidden = view !== "spend";
+  $("span").hidden = $("kinds").hidden = view !== "spend" || F.sub.spend === "jobs";
+  $("filters").hidden = view !== "spend" || F.sub.spend === "jobs";
   $("search").placeholder = t("search");
   $("search").setAttribute("aria-label", t("search"));
   if (document.activeElement !== $("search")) $("search").value = F.search;
@@ -2646,6 +3236,130 @@ const tipRows = (head, rows) => `<div style="margin-bottom:4px"><b>${esc(head)}<
 const legendHtml = items => `<div class="legend">${items.map(i => `<span><i class="sw" style="background:var(${i.c})"></i>${esc(i.n)}${i.v != null ? ` <b>${esc(i.v)}</b>` : ""}</span>`).join("")}</div>`;
 
 // ---------- spending ----------
+const JOB_KIND_KEYS = {usage:"jobs_recorded_usage",charge:"jobs_charge_paid",quote:"jobs_quote",estimate:"jobs_estimate",free:"jobs_free",refund:"jobs_refund",unknown:"jobs_unknown"};
+const JOB_STAGE_KEYS = {planning:"jobs_stage_planning",agents:"jobs_stage_agents",design:"jobs_stage_design",voice:"jobs_stage_voice",video:"jobs_stage_video",edit:"jobs_stage_edit"};
+const JOB_STATUS_KEYS = {planned:"jobs_run_planned",running:"jobs_run_running",completed:"jobs_run_completed",failed:"jobs_run_failed",cancelled:"jobs_run_cancelled",in_review:"jobs_run_in_review"};
+const jobFormat = (n, digits = 3) => Number(n).toLocaleString(loc(), {maximumFractionDigits: digits});
+const jobAmount = e => e.amount == null ? "—" : e.currency ? new Intl.NumberFormat(loc(), {style:"currency", currency:e.currency, maximumFractionDigits:4}).format(e.amount) : `${jobFormat(e.amount)} ${e.unit || ""}`.trim();
+const jobDate = s => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? esc(s) : d.toLocaleDateString(loc(), {day:"numeric", month:"short", year:"numeric"}) + (String(s).includes("T") && !String(s).endsWith("T00:00:00Z") ? " · " + d.toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}) : ""); };
+const jobProviderKey = p => /codex|claude|gpt|anthropic|openai|multica/i.test(p || "") ? "llm" : "media";
+function jobRollup(run, events) {
+  const valid = events.filter(e => e.kind === "usage" && e.amount != null);
+  const byUnit = new Map();
+  valid.forEach(e => { const k = `${e.provider}|${e.unit || (e.currency || "")}`; byUnit.set(k, (byUnit.get(k) || 0) + e.amount); });
+  const summarize = predicate => [...byUnit.entries()].filter(([k]) => predicate(k.split("|")[0])).map(([k, n]) => { const [p, u] = k.split("|"); return `${p} ${jobFormat(n)} ${u}`; });
+  const llm = summarize(p => jobProviderKey(p) === "llm"), media = summarize(p => jobProviderKey(p) === "media");
+  const charges = new Map(), unverified = new Map();
+  events.filter(e => e.kind === "charge" && e.amount != null).forEach(e => { const m = e.billing_status === "confirmed" ? charges : unverified; m.set(e.currency || e.unit || "?", (m.get(e.currency || e.unit || "?") || 0) + e.amount); });
+  const confirmed = [...charges.entries()].map(([c, n]) => `${jobFormat(n, 4)} ${c}`).join(" · ") || "—";
+  const uncertain = [...unverified.entries()].map(([c, n]) => `${jobFormat(n, 4)} ${c}`).join(" · ");
+  const estimateMap = new Map(); events.filter(e=>e.kind==="estimate"&&e.amount!=null).forEach(e=>{const c=e.currency||e.unit||"?";estimateMap.set(c,(estimateMap.get(c)||0)+e.amount);});
+  const estimates = [...estimateMap.entries()].map(([c,n])=>`${jobFormat(n,4)} ${c}`).join(" · ")||"—";
+  const workflow = D.jobs?.workflows?.find(w => w.workflow_id === run.workflow_id), stages = workflow?.stages || [];
+  const observedStages = new Set(events.filter(e => ["usage", "charge", "free"].includes(e.kind) && e.amount != null).map(e => e.stage));
+  return {llm, media, confirmed, uncertain, estimates, stages, observedStages, eventCount:events.length, unknown:events.filter(e => e.kind === "unknown" || e.amount == null).length};
+}
+function jobSourceName(e) {
+  if (e.origin === "automatic" || e.origin === "cli") return t("jobs_source_automatic");
+  if (e.origin === "manual") return t("jobs_source_manual");
+  return e.kind === "unknown" || !e.evidence ? t("jobs_source_unknown") : t("jobs_source_imported");
+}
+function jobRenderEventForm(selectedRun, editEvent = null) {
+  const form = $("job_event_form");
+  if (!form.dataset.ready) {
+    const providers = ["Claude", "Codex", "Antigravity", "OpenRouter", "Multica", "ElevenLabs", "Higgsfield", "Suno", "CapCut", "FFmpeg", "Other"];
+    const stages = ["planning", "design", "voice", "video", "edit"];
+    const kinds = ["usage", "charge", "quote", "estimate", "free", "refund", "unknown"];
+    form.innerHTML = `<label><span>${esc(t("jobs_period"))}</span><select name="run_id" required></select></label><label><span>${esc(t("jobs_stage"))}</span><select name="stage">${stages.map(x=>`<option value="${x}">${esc(t(JOB_STAGE_KEYS[x]))}</option>`).join("")}</select></label><label><span>${esc(t("jobs_provider"))}</span><input name="provider" list="job-provider-list" required maxlength="100"><datalist id="job-provider-list">${providers.map(x=>`<option value="${x}">`).join("")}</datalist></label><label><span>${esc(t("jobs_account"))}</span><input name="account" maxlength="140"></label><label><span>${esc(t("jobs_model"))}</span><input name="model" maxlength="140"></label><label><span>${esc(t("jobs_channel"))}</span><input name="channel" value="manual" maxlength="50"></label><label><span>${esc(t("jobs_kind"))}</span><select name="kind">${kinds.map(x=>`<option value="${x}">${esc(t(JOB_KIND_KEYS[x]))}</option>`).join("")}</select></label><label><span>${esc(t("jobs_amount"))}</span><input name="amount" type="number" step="any" placeholder="—"></label><label><span>${esc(t("jobs_unit"))}</span><input name="unit" value="credits" maxlength="40"></label><label><span>${esc(t("jobs_currency"))}</span><input name="currency" placeholder="USD" maxlength="8"></label><label><span>${esc(t("jobs_event_date"))}</span><input name="at" type="datetime-local"></label><label><span>${esc(t("jobs_external_id"))}</span><input name="external_job_id" maxlength="160"></label><label><span>${esc(t("jobs_evidence"))}</span><input name="evidence" value="manual entry" maxlength="180"></label><label><span>${esc(t("jobs_source_ref"))}</span><input name="source_ref" maxlength="300"></label><label><span>${esc(t("jobs_label"))}</span><input name="label" maxlength="180"></label><label><span>${esc(t("jobs_currency"))} · billing</span><select name="billing_status"><option value="unknown">${esc(t("jobs_unknown"))}</option><option value="confirmed">${esc(t("jobs_charge_paid"))}</option><option value="unverified">${esc(t("jobs_charge_unverified"))}</option><option value="not_applicable">—</option></select></label><label class="wide"><span>${esc(t("jobs_notes"))}</span><input name="notes" maxlength="500"></label><div class="job-form-actions"><span class="muted" style="margin-right:auto">${esc(t("jobs_correction"))}</span><button class="btn" type="button" data-job-form-cancel>${esc(t("jobs_cancel_edit"))}</button><button class="btn primary" type="submit">${esc(t("jobs_save_event"))}</button></div>`;
+    form.dataset.ready = "1";
+    form.onsubmit = async e => {
+      e.preventDefault(); const fd = new FormData(form), old = fd.get("event_id");
+      const event = Object.fromEntries(fd.entries()); event.event_id = old || `manual-${crypto.randomUUID()}`;
+      event.amount = String(event.amount).trim() === "" ? null : Number(event.amount);
+      event.at = event.at ? new Date(event.at).toISOString() : new Date().toISOString();
+      event.origin = "manual"; event.evidence = event.evidence || "manual entry";
+      delete event.event_id_placeholder;
+      const res = await jobMutation({action:"save_event", event}, t("jobs_event_saved"));
+      if (res) { form.reset(); form.querySelector('[name="event_id"]')?.remove(); $("job_entry").open = false; }
+    };
+    form.querySelector("[data-job-form-cancel]").onclick = () => { form.reset(); form.querySelector('[name="event_id"]')?.remove(); $("job_entry").open = false; };
+  }
+  const runSelect = form.elements.run_id;
+  runSelect.innerHTML = (D.jobs?.runs || []).map(r=>`<option value="${esc(r.run_id)}">${esc(r.job_id)} · ${esc(r.title || r.project)} · ${esc(r.run_id.slice(0,8))}</option>`).join("");
+  if (editEvent) {
+    const event = editEvent;
+    let hidden = form.querySelector('[name="event_id"]'); if (!hidden) { hidden = document.createElement("input"); hidden.type = "hidden"; hidden.name = "event_id"; form.appendChild(hidden); }
+    Object.entries(event).forEach(([k,v])=>{const input=form.elements.namedItem(k); if(input && k!=="event_id") input.value = v == null ? "" : v;}); hidden.value=event.event_id; form.elements.run_id.value=event.run_id;
+  } else {
+    form.querySelector('[name="event_id"]')?.remove();
+    form.elements.run_id.value = selectedRun || D.jobs?.runs?.[0]?.run_id || "";
+  }
+}
+function renderJobs(v) {
+  const book = v.jobs || {workflows:[],runs:[],events:[]}, runs = book.runs || [], storedEvents = book.events || [], events = [...storedEvents, ...(book.auto_events || [])];
+  const projects = [...new Set(runs.map(r=>r.project).filter(Boolean))].sort(), providers = [...new Set(events.map(e=>e.provider).filter(Boolean))].sort();
+  const pf = $("jobs_project_filter"), vf = $("jobs_provider_filter");
+  const fillFilter = (el, values, selected) => { el.innerHTML = `<option value="">${esc(t("jobs_filters_all"))}</option>` + values.map(x=>`<option value="${esc(x)}" ${x===selected?"selected":""}>${esc(x)}</option>`).join(""); };
+  fillFilter(pf, projects, F.jobProject || ""); fillFilter(vf, providers, F.jobProvider || "");
+  pf.onchange=()=>{F.jobProject=pf.value;save();safe(renderJobs);}; vf.onchange=()=>{F.jobProvider=vf.value;save();safe(renderJobs);};
+  const allRolls = runs.map(r=>jobRollup(r, events.filter(e=>e.run_id===r.run_id)));
+  const allConfirmed = new Map(), allRecorded = new Map();
+  events.filter(e=>e.kind==="charge"&&e.amount!=null&&e.billing_status==="confirmed").forEach(e=>{const c=e.currency||e.unit||"?";allConfirmed.set(c,(allConfirmed.get(c)||0)+e.amount);});
+  events.filter(e=>e.kind==="usage"&&e.amount!=null).forEach(e=>{const k=`${e.provider} · ${e.unit||""}`;allRecorded.set(k,(allRecorded.get(k)||0)+e.amount);});
+  const unknownN=events.filter(e=>e.kind==="unknown"||e.amount==null).length;
+  const unverified=new Map();events.filter(e=>e.kind==="charge"&&e.amount!=null&&e.billing_status!=="confirmed").forEach(e=>{const c=e.currency||e.unit||"?";unverified.set(c,(unverified.get(c)||0)+e.amount);});
+  const summary = [
+    [allConfirmed.size?[...allConfirmed].map(([c,n])=>`${jobFormat(n,4)} ${c}`).join(" · "):t("jobs_spend_none"),t("jobs_spend")],
+    [allRecorded.size?[...allRecorded].map(([k,n])=>`${k}: ${jobFormat(n)}`).join(" · "):t("jobs_none"),t("jobs_natural_units")],
+    [unverified.size?[...unverified].map(([c,n])=>`${jobFormat(n,4)} ${c}`).join(" · "):t("jobs_none"),t("jobs_extra_total")],
+    [String(unknownN),t("jobs_unknown_count")]
+  ];
+  $("jobs_summary").innerHTML=summary.map(([n,l])=>`<div><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join("");
+  const q=($("jobs_search").value||"").toLocaleLowerCase(loc());
+  const filtered=runs.filter(r=>{const es=events.filter(e=>e.run_id===r.run_id);return (!F.jobProject||r.project===F.jobProject)&&(!F.jobProvider||es.some(e=>e.provider===F.jobProvider))&&(!q||[r.job_id,r.project,r.title,r.workflow_id,...es.flatMap(e=>[e.provider,e.model,e.label,e.notes])].join(" ").toLocaleLowerCase(loc()).includes(q));}).sort((a,b)=>String(b.started_at||"").localeCompare(String(a.started_at||"")));
+  $("jobs_list").innerHTML=filtered.length?filtered.map(r=>{const es=events.filter(e=>e.run_id===r.run_id),roll=jobRollup(r,es),id=r.run_id;const label=r.sample_id==="ep001"?(r.title.includes("Local")?t("jobs_local_pilot"):t("jobs_historical")):(r.title||r.workflow_id);const short=roll.llm.join(" · ")||"—";const media=roll.media.join(" · ")||"—";return `<button class="job-run" type="button" data-job-open="${esc(id)}" aria-current="${F.jobRun===id}"><span class="job-run-main"><b>${esc(r.job_id)} · ${esc(label)}</b><span>${esc(r.project)} · ${esc(jobDate(r.started_at))} · ${esc(id.slice(0,8))}</span></span><span class="job-run-cell"><b>${esc(t(JOB_STATUS_KEYS[r.status]||"jobs_run_planned"))}</b><span>${esc(t("jobs_status"))}</span></span><span class="job-run-cell"><b>${esc(short)}</b><span>${esc(t("jobs_llm"))}</span></span><span class="job-run-cell"><b>${esc(media)}</b><span>${esc(t("jobs_media"))}</span></span><span class="job-run-cell"><b>${esc(roll.confirmed)}</b><span>${esc(t("jobs_spend"))}</span></span><span class="job-run-cell"><b>${esc(roll.estimates)}</b><span>${esc(t("jobs_estimate"))}</span></span></button>`;}).join(""):`<div class="empty">${esc(t("jobs_empty"))}</div>`;
+  $("jobs_list").querySelectorAll("[data-job-open]").forEach(b=>b.onclick=()=>{F.jobRun=b.dataset.jobOpen;save();safe(renderJobs);});
+  const run = filtered.find(r=>r.run_id===F.jobRun) || filtered[0];
+  const detail=$("job_detail");
+  if(!run){detail.hidden=true;return;} F.jobRun=run.run_id;detail.hidden=false;
+  const rows=events.filter(e=>e.run_id===run.run_id).filter(e=>!F.jobProvider||e.provider===F.jobProvider).sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));
+  const roll=jobRollup(run,rows), observed=roll.observedStages.size, total=roll.stages.length||5;
+  const stageHtml=(roll.stages.length?roll.stages:Object.keys(JOB_STAGE_KEYS).map(id=>({id,name:t(JOB_STAGE_KEYS[id])}))).map(s=>`<div class="job-stage ${roll.observedStages.has(s.id)?"has-data":""}">${esc(s.name||t(JOB_STAGE_KEYS[s.id])||s.id)}</div>`).join("");
+  const currencies=[...new Set(rows.filter(e=>e.kind==="charge"&&e.amount!=null).map(e=>e.currency||e.unit))];
+  const unverifiedRows=rows.filter(e=>e.kind==="charge"&&e.amount!=null&&e.billing_status!=="confirmed");
+  const exact=rows.some(e=>["automatic","cli"].includes(e.origin));
+  const started=Date.parse(run.started_at||"")||0, finished=Date.parse(run.completed_at||run.started_at||"")||started;
+  const sessionsNear=(v.sessions||[]).map(s=>{const p=(s.project||"").toLowerCase(),key=(run.job_id||"").toLowerCase(),project=(run.project||"").toLowerCase(),time=Date.parse(s.last||"")||0;const projectHit=(key&&p.includes(key))||(project&&p.includes(project)),gap=time?Math.max(0,Math.max(started-time,time-finished)):Infinity;return {s,projectHit,gap};}).filter(x=>x.projectHit||x.gap<=6*3600e3).sort((a,b)=>Number(b.projectHit)-Number(a.projectHit)||a.gap-b.gap).slice(0,4);
+  const suggestions=sessionsNear.map(x=>x.s);
+  const mc=(v.runs||[]).map(x=>{const start=Date.parse(x.started||x.created||"")||0,end=Date.parse(x.completed||x.started||x.created||"")||start;const gap=start?Math.max(0,Math.max(start-finished,started-end)):Infinity;const issue=x.issue_key&&String(x.issue_key).toLowerCase()===String(run.job_id).toLowerCase();return {x,gap,issue};}).filter(x=>x.issue||x.gap<=6*3600e3).sort((a,b)=>Number(b.issue)-Number(a.issue)||a.gap-b.gap).slice(0,5).map(x=>x.x);
+  detail.innerHTML=`<div class="job-detail-head"><div><h3>${esc(run.job_id)} · ${esc(run.title||run.project)}</h3><p>${esc(run.workflow_id||"")} · ${esc(t("jobs_run_started"))}: ${esc(jobDate(run.started_at))}${run.completed_at?` · ${esc(t("jobs_run_completed_at"))}: ${esc(jobDate(run.completed_at))}`:""} · ${esc(t("jobs_run_id_copy"))}: <code>${esc(run.run_id)}</code></p></div><button class="btn" type="button" data-job-copy="${esc(run.run_id)}">${esc(t("jobs_copy_run_id"))}</button></div><p class="job-coverage">${esc(t("jobs_events_coverage",{known:observed,total}))} ${!exact?` ${esc(t("jobs_candidate_note"))}`:""}</p><div class="job-timeline" aria-label="${esc(t("jobs_detail_events"))}">${stageHtml}</div>${(suggestions.length)?`<div class="job-source-suggestions"><b>${esc(t("jobs_link_suggestions"))}</b><ul>${suggestions.map(s=>`<li>${esc(s.title||s.project)} · ${esc(s.id.slice(0,8))} · ${esc(t("jobs_not_attributed"))}</li>`).join("")}</ul><p>${esc(t("jobs_candidate_note"))}</p></div>`:""}<div class="block-head"><h3>${esc(t("jobs_detail_events"))}</h3><span class="aside">${esc(t("jobs_event_type"))}: ${rows.length}</span></div>${unverifiedRows.length?`<p class="job-coverage">${esc(t("jobs_extra_total"))}: ${unverifiedRows.map(e=>esc(jobAmount(e))).join(" · ")}</p>`:""}${rows.length?`<div class="job-event-table"><table><thead><tr><th>${esc(t("jobs_event_date"))}</th><th>${esc(t("jobs_event_provider"))}</th><th>${esc(t("jobs_event_type"))}</th><th>${esc(t("jobs_event_amount"))}</th><th>${esc(t("jobs_event_evidence"))}</th><th>${esc(t("jobs_event_actions"))}</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${esc(jobDate(e.at))}</td><td><b>${esc(e.provider)}</b><div class="cell-sub">${esc(e.account||t("jobs_provider_unknown"))} · ${esc(e.model||"")}</div>${e.label?`<div>${esc(e.label)}</div>`:""}</td><td><span class="job-source ${e.kind==="unknown"?"unknown":""}">${esc(t(e.kind==="charge"&&e.billing_status!=="confirmed"?"jobs_charge_unverified":JOB_KIND_KEYS[e.kind]||"jobs_unknown"))}</span><div class="cell-sub">${esc(e.stage)} · ${esc(e.channel||"")}</div></td><td class="num">${esc(jobAmount(e))}</td><td class="evidence-cell"><span class="job-source ${["automatic","cli"].includes(e.origin)?"automatic":""}">${esc(jobSourceName(e))}</span><div class="cell-sub">${esc(e.evidence||t("jobs_source_unknown"))}${e.source_ref?` · ${esc(e.source_ref)}`:""}</div>${e.notes?`<div class="cell-sub">${esc(e.notes)}</div>`:""}</td><td>${e.origin==="manual"?`<button class="btn" type="button" data-job-edit="${esc(e.event_id)}">${esc(t("jobs_edit"))}</button> `:""}<button class="btn" type="button" data-job-delete="${esc(e.event_id)}">${esc(t("jobs_delete"))}</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">${esc(t("jobs_no_events"))}</div>`}${run.links&&Object.keys(run.links).length?`<p class="cell-sub" style="margin-top:10px">${esc(t("jobs_run_links"))}: ${esc(Object.values(run.links).join(" · "))}</p>`:""}`;
+  const matched=book.matches?.[run.run_id];
+  if(matched){detail.insertAdjacentHTML("afterbegin",`<p class="job-coverage"><span class="job-source automatic">${esc(t("jobs_source_automatic"))}</span> ${esc(t("jobs_exact_id"))} · ${esc(matched.reason)} · ${esc(matched.agent||"")} · ${esc(matched.model||"")} <button class="btn" id="job_multica_unlink" type="button">${esc(t("jobs_unlink_multica"))}</button></p>`);$("job_multica_unlink").onclick=()=>jobMutation({action:"unlink_multica",run_id:run.run_id},t("jobs_unlink_multica"));}
+  else if(mc.length){const options=mc.map(x=>`<option value="${esc(x.task_id)}">${esc(x.agent)} · ${esc(x.model)} · ${esc(x.issue_key||"")} · ${esc(jobDate(x.created))} · ${esc(x.task_id.slice(0,8))}</option>`).join("");detail.insertAdjacentHTML("afterbegin",`<div class="job-source-suggestions"><label>${esc(t("jobs_multica_choice"))} <select id="job_multica_choice"><option value="">${esc(t("jobs_choose_match"))}</option>${options}</select></label> <button class="btn" id="job_multica_link" type="button">${esc(t("jobs_attach_multica"))}</button><p>${esc(t("jobs_candidate_note"))}</p></div>`);$("job_multica_link").onclick=()=>{const id=$("job_multica_choice").value;if(id)jobMutation({action:"link_multica",run_id:run.run_id,multica_run_id:id},t("jobs_source_automatic"));};}
+  detail.querySelector("[data-job-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(run.run_id);toast(t("jobs_copy_done"),{kind:"ok"});}catch(e){toast(run.run_id,{kind:"info",detail:t("jobs_run_id_copy")});}};
+  detail.querySelectorAll("[data-job-delete]").forEach(b=>b.onclick=()=>confirmBox(t("jobs_delete"),esc(t("jobs_correction")),()=>jobMutation({action:"delete_event",event_id:b.dataset.jobDelete},t("jobs_event_deleted")),t("jobs_delete")));
+  detail.querySelectorAll("[data-job-edit]").forEach(b=>b.onclick=()=>{const e=events.find(x=>x.event_id===b.dataset.jobEdit);if(e){$("job_entry").open=true;jobRenderEventForm(run.run_id,e);$("job_entry").scrollIntoView({block:"nearest",behavior:"smooth"});}});
+  $("job_entry").querySelector("summary").onclick=()=>setTimeout(()=>{if($("job_entry").open)jobRenderEventForm(run.run_id);},0);
+}
+async function jobMutation(body, ok) {
+  try { const r=await fetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-Quotaboard":TOKEN},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);const msg=body.action==="import"?t("jobs_imported",{inserted:j.inserted,duplicates:j.duplicates}):ok;toast(msg,{kind:"ok",ms:9000});await load();return j; }
+  catch(e){toast(t("jobs_import_error"),{kind:"err",detail:e.message});return null;}
+}
+function initJobs() {
+  $("job_new_toggle").onclick=()=>{$("job_new_form").hidden=!$("job_new_form").hidden;if(!$("job_new_form").hidden)$("job_new_form").elements.job_id.focus();};
+  $("job_import_toggle").onclick=()=>{$("job_import_form").open=!$("job_import_form").open;if($("job_import_form").open)$("job_import_form").scrollIntoView({block:"nearest",behavior:"smooth"});};
+  $("job_new_form").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const j=await jobMutation({action:"start_run",run:{job_id:fd.get("job_id"),project:fd.get("project"),title:fd.get("title")||"",workflow_id:fd.get("workflow_id")||"ad-hoc",workflow_name:fd.get("workflow_id")||"Ad hoc"}},t("jobs_new_saved"));if(j?.run_id){F.jobRun=j.run_id;save();e.currentTarget.reset();e.currentTarget.elements.job_id.value="EP002";}};
+  $("job_import_submit").onclick=()=>jobMutation({action:"import",jsonl:$("job_jsonl").value});
+  $("job_file").onchange=async e=>{const f=e.target.files?.[0];if(f){$("job_jsonl").value=await f.text();$("job_import_status").textContent=t("jobs_import_file_loaded");}};
+  $("job_load_example").onclick=async()=>{try{const r=await fetch("/api/jobs/example",{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);$("job_jsonl").value=j.jsonl;$("job_import_status").textContent=t("jobs_import_example_loaded");}catch(e){toast(t("jobs_import_error"),{kind:"err",detail:e.message});}};
+  $("jobs_search").oninput=()=>safe(renderJobs);
+  $("jobs_list").addEventListener("click",()=>{});
+  $("job_delete_example").onclick=()=>confirmBox(t("jobs_delete_example"),esc(t("jobs_delete_confirm")),()=>jobMutation({action:"delete_example"},t("jobs_sample_removed")),t("jobs_delete_example"));
+  $("job_export").onclick=()=>{const b=D?.jobs||{workflows:[],runs:[],events:[]},rows=[{type:"manifest",schema_version:1},...b.workflows.map(x=>({type:"workflow",...x})),...b.runs.map(x=>({type:"run",...x})),...b.events.map(x=>({type:"event",...x}))];const blob=new Blob([rows.map(x=>JSON.stringify(x)).join("\n")+"\n"],{type:"application/x-ndjson"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="quotaboard-jobs.jsonl";a.click();URL.revokeObjectURL(a.href);};
+  $("job_entry").querySelector("summary").addEventListener("click",()=>setTimeout(()=>{if($("job_entry").open)jobRenderEventForm(F.jobRun);},0));
+  document.querySelectorAll("[data-job-form-cancel]").forEach(()=>{});
+}
+
 function renderSpend(v) {
   const ss = sessions(v), f = F.span, total = ss.reduce((a, r) => a + r[f], 0);
   const kinds = KINDS.filter(k => F.kinds.includes(k)).map(k => ({n: t("k_" + k), c: KVAR(k), v: ss.filter(r => r.kind === k).reduce((a, r) => a + r[f], 0)}));
@@ -2820,10 +3534,22 @@ function renderSwitches(v) {
     : `<div class="state">${icon("info")}<p>${esc(t("no_switches"))}</p></div>`;
   $("switches").querySelectorAll("button[data-sw]").forEach(b => b.onclick = () => confirmSwitch(+b.dataset.sw, !v.stop_files[+b.dataset.sw].stopped));
 }
+function renderLocalJobs(v) {
+  const feeds = v.local_jobs || [], ST = {running: "ok", waiting: "ok", pending: "low", error: "empty", off: "off"};
+  const row = j => `<div class="switch"><div class="switch-head"><b>${esc(j.name)}</b>${badge(ST[j.state] || "off", t("lj_" + (ST[j.state] ? j.state : "off")))}
+      <span style="flex:1"></span><span class="cell-sub">${esc(j.schedule || "")}</span></div>
+      ${j.description ? `<div class="cell-sub" style="margin-top:4px">${esc(j.description)}</div>` : ""}${j.detail ? `<div class="cell-sub" style="margin-top:2px">${esc(j.detail)}</div>` : ""}</div>`;
+  $("local_jobs").innerHTML = feeds.length ? feeds.map(f => {
+    const groups = [];
+    for (const j of f.items || []) { const g = j.group || f.name || ""; let e = groups.find(x => x.g === g); if (!e) groups.push(e = {g, items: []}); e.items.push(j); }
+    return (f.error ? `<div class="state">${icon("info")}<p>${esc(f.name)}: ${esc(f.error)}</p></div>` : "")
+      + groups.map(x => `${x.g ? `<h4 class="cell-sub" style="margin:14px 0 0">${esc(x.g)}</h4>` : ""}${x.items.map(row).join("")}`).join("");
+  }).join("") : `<div class="state">${icon("info")}<p>${esc(t("no_local_jobs"))}</p></div>`;
+}
 function renderSettings(v) {
   const TH = ["auto", "light", "dark"];
   const requested = F.sub.settings || "general";
-  const aliases = {claude: "usage", reminders: "usage", sources: "monitoring", switches: "monitoring", keys: "keyboard"};
+  const aliases = {claude: "usage", reminders: "usage", sources: "monitoring", switches: "monitoring", jobs: "monitoring", keys: "keyboard"};
   const active = aliases[requested] || requested;
   const sectionMeta = {
     general: ["settings_general", "settings_desc_general", "i-settings"],
@@ -2846,14 +3572,45 @@ function renderSettings(v) {
   if (!$("app_form").contains(document.activeElement)) { $("ae5").value = m.five_hour ?? ""; $("aew").value = m.weekly ?? ""; $("aem").value = m.weekly_model ?? ""; $("aer").value = m.weekly_reset ? (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16))(new Date(m.weekly_reset)) : ""; }
   $("cap_note").textContent = v.window?.cap ? t("cap_note", {c: usd0(v.window.cap), s: capSource(v.window.cap_source)}) + (m.five_hour != null ? " " + t("app_seen", {v: m.five_hour, a: ago(m.at)}) : "") : "";
   renderSwitches(v);
+  renderLocalJobs(v);
   renderServiceSetup(v);
+  renderQuotaConnections(v);
   renderAntigravityAccounts(v);
   const N = srcKeys(v);
   $("sources").innerHTML = N.map(k => { const x = v.sources[k];
-    return `<li><span>${esc(t("src_" + k))}</span>${!x ? badge("off", t("src_wait")) : x.ok ? badge("ok", t("src_ok", {t: hm(x.at)})) : badge("empty", t("status_off"))}${x && !x.ok ? `<span class="e">${esc(x.error)}</span>` : ""}</li>`; }).join("");
+    return `<li><span>${esc(t("src_" + k))}</span>${!x ? badge("off", t("src_wait")) : x.ok ? badge("ok", t("src_ok", {t: hm(x.at)})) : badge("empty", t("status_off"))}${x && !x.ok ? `<details class="source-error"><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(x.error)}</pre></details>` : ""}</li>`; }).join("");
   renderReminders(v);
   $("keys_on").checked = F.keys !== false;
   $("keys").innerHTML = `<dt><kbd aria-hidden="true">1</kbd> … <kbd aria-hidden="true">5</kbd></dt><dd>${esc(t("k_views"))}</dd><dt><kbd aria-hidden="true">R</kbd></dt><dd>${esc(t("k_reload"))}</dd><dt><kbd aria-hidden="true">Esc</kbd></dt><dd>${esc(t("k_esc"))}</dd>`;
+}
+function renderQuotaConnections(v) {
+  const host = $("quota_source_list"), all = v.quota_sources || {};
+  if (host.querySelector("input:focus, select:focus, textarea:focus")) return;
+  const items = [
+    {id:"claude", title:t("quota_source_claude"), d:all.claude || {}, glyph:"p-claude"},
+    {id:"codex", title:t("quota_source_codex"), d:all.codex || {}, glyph:"p-codex"},
+    {id:"copilot", title:t("quota_source_copilot"), d:all.copilot || {}, glyph:"p-copilot"},
+    {id:"notebooklm", title:t("quota_source_notebooklm"), d:all.notebooklm || {}, glyph:"p-notebooklm"},
+    {id:"openrouter", title:t("quota_source_openrouter"), d:all.openrouter || {}, glyph:"p-openrouter"}
+  ];
+  const status = x => !x.d.enabled ? t("quota_source_paused") : x.id === "claude" && x.d.statusline?.conflict ? t("claude_statusline_conflict") : x.id === "claude" && x.d.statusline?.configured ? (x.d.statusline.reading ? t("quota_source_connected") : t("claude_statusline_connected")) : x.d.error ? t("quota_source_error") : x.d.connected || x.id === "claude" && x.d.available && x.d.source?.ok ? t("quota_source_connected") : x.d.available ? t("quota_source_not_ready") : t("quota_source_missing_cli");
+  const errorBox = error => error ? `<details class="quota-source-error"><summary>${esc(t("quota_source_error_details"))}</summary><pre>${esc(error)}</pre></details>` : "";
+  host.innerHTML = items.map(x => {
+    const info = x.id === "codex" ? [x.d.plan, x.d.command].filter(Boolean).join(" · ") : x.id === "copilot" ? [x.d.plan, t("quota_source_copilot_note"), x.d.command].filter(Boolean).join(" · ") : x.id === "notebooklm" ? [t("quota_source_notebooklm_note"),x.d.command].filter(Boolean).join(" · ") : t(x.id === "claude" ? "quota_source_claude_note" : "quota_source_openrouter_note");
+    const controls = x.id === "codex" ? `<form class="quota-source-actions" data-quota-command="codex"><label class="quota-source-copy"><small>${esc(t("quota_source_command"))}</small><input class="quota-source-command" name="command" value="${esc(x.d.command || "codex")}" required></label><button class="btn" type="submit">${esc(t("quota_source_save"))}</button></form>` : "";
+    const error = x.d.error || (x.id === "claude" ? x.d.source?.error : "");
+    const line = x.id === "claude" ? x.d.statusline || {} : {};
+    const note = x.id === "claude" ? line.conflict ? `<p class="set-help">${esc(t("claude_statusline_conflict"))}</p>` : line.configured && !line.reading ? `<p class="set-help">${esc(t("claude_statusline_waiting"))}</p>` : !line.configured && v.quotas?.claude?.manual?.weekly == null ? `<p class="set-help">${esc(t("quota_source_no_manual"))}</p>` : "" : "";
+    const lineControl = x.id === "claude" && !line.conflict ? `<div class="quota-source-actions"><button class="btn" type="button" data-claude-statusline="${line.configured ? "disconnect" : "connect"}">${esc(t(line.configured ? "claude_statusline_disconnect" : "claude_statusline_connect"))}</button></div>` : "";
+    const isConnected = x.d.connected || x.id === "claude" && (line.configured || x.d.available && x.d.source?.ok);
+    return `<div class="quota-source-row"><div class="quota-source-head"><span class="provider-glyph">${icon(x.glyph)}</span><span class="quota-source-copy"><strong>${esc(x.title)}</strong><small>${esc(info || x.d.method || "")}</small></span><span class="badge ${!x.d.enabled ? "off" : error ? "empty" : isConnected ? "ok" : "off"}">${esc(status(x))}</span></div><div class="quota-source-body">${controls}${note}${errorBox(error)}${lineControl}<div class="quota-source-actions"><button class="btn" type="button" data-quota-source-toggle="${x.id}" data-enabled="${x.d.enabled !== false}">${esc(t(x.d.enabled === false ? "quota_source_resume" : "quota_source_pause"))}</button></div></div></div>`;
+  }).join("");
+  host.querySelectorAll("form[data-quota-command]").forEach(f => f.onsubmit = e => { e.preventDefault(); act("/api/quota-source", {provider:"codex", command:f.elements.command.value.trim()}, t("quota_source_saved")); });
+  host.querySelectorAll("button[data-quota-source-toggle]").forEach(b => b.onclick = () => act("/api/quota-source", {provider:b.dataset.quotaSourceToggle, enabled:b.dataset.enabled !== "true"}, t("quota_source_saved")));
+  host.querySelectorAll("button[data-claude-statusline]").forEach(b => b.onclick = () => {
+    const enabling = b.dataset.claudeStatusline === "connect";
+    confirmBox(t(enabling ? "claude_statusline_connect" : "claude_statusline_disconnect"), `<span class="sub">${esc(t(enabling ? "claude_statusline_connect_confirm" : "claude_statusline_disconnect_confirm"))}</span>`, () => act("/api/claude/statusline", {enabled:enabling}, t(enabling ? "claude_statusline_enable_ok" : "claude_statusline_disable_ok")), t(enabling ? "claude_statusline_connect" : "claude_statusline_disconnect"));
+  });
 }
 function renderAntigravityAccounts(v) {
   const box = $("antigravity_accounts");
@@ -2973,12 +3730,14 @@ function wireEditor(fb, v) {
 }
 
 // ---------- chrome ----------
-const srcKeys = v => ["blocks", "daily", "scan", "quotas", "services", "agent_mcp", "antigravity", "multica", "issues", "agents", "fallback", "stop_files", "reminders"].filter(k => k in v.sources || ["blocks", "daily", "scan", "quotas"].includes(k));
+const srcKeys = v => ["blocks", "daily", "scan", "quotas", "services", "agent_mcp", "antigravity", "multica", "issues", "agents", "fallback", "stop_files", "local_jobs", "reminders"].filter(k => k in v.sources || ["blocks", "daily", "scan", "quotas"].includes(k));
 function renderChrome(v) {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
   $("rail").setAttribute("aria-label", t("nav_label"));
+  $("rw_sort").setAttribute("aria-label", t("rw_sort_aria"));
+  $("rw_sort").value = F.rwSort || "urgency";
   $("view_title").textContent = t("v_" + F.view);
   document.title = `${t("v_" + F.view)} · quotaboard`;
   $("cal_prev").setAttribute("aria-label", t("cal_prev")); $("cal_next").setAttribute("aria-label", t("cal_next"));
@@ -3017,7 +3776,7 @@ document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { LANG 
 
 function safe(f) { try { f(D); } catch (e) { console.error(f.name, e); } }
 // only the open section is drawn; the rest waits until it is asked for
-const VIEW_FNS = {overview: () => [renderFirst], fallbacks: () => [renderFallbacks], spend: () => F.sub.spend === "sessions" ? [renderSessions] : [renderSpend],
+const VIEW_FNS = {overview: () => [renderFirst], fallbacks: () => [renderFallbacks], spend: () => F.sub.spend === "sessions" ? [renderSessions] : F.sub.spend === "jobs" ? [renderJobs] : [renderSpend],
   agents: () => F.sub.agents === "runs" ? [renderRuns] : [renderAgents], settings: () => [renderSettings]};
 function draw() {
   VIEWS.forEach(x => { $("v-" + x).hidden = x !== F.view; });
@@ -3040,7 +3799,7 @@ function route() {
   if (sub && (SUBS[vw]?.includes(sub) || vw === "settings" && SETTING_SUBS.includes(sub))) F.sub[vw] = sub;
   save(); draw();
   if (changed) { scrollTo({top: 0}); $("main").focus({preventScroll: true}); }
-  if (vw === "settings" && sub) requestAnimationFrame(() => { const alias = {claude: "usage", reminders: "usage", sources: "monitoring", switches: "monitoring", keys: "keyboard"}; const e = document.querySelector(`[data-setting-panel="${alias[sub] || sub}"]`); if (!e) return; e.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); if (sub === "claude") { $("claude_set").classList.remove("flash"); void $("claude_set").offsetWidth; $("claude_set").classList.add("flash"); $("ae5").focus({preventScroll: true}); } });
+  if (vw === "settings" && sub) requestAnimationFrame(() => { const alias = {claude: "usage", reminders: "usage", sources: "monitoring", switches: "monitoring", jobs: "monitoring", keys: "keyboard"}; const e = document.querySelector(`[data-setting-panel="${alias[sub] || sub}"]`); if (!e) return; e.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); if (sub === "claude") { $("claude_set").classList.remove("flash"); void $("claude_set").offsetWidth; $("claude_set").classList.add("flash"); $("ae5").focus({preventScroll: true}); } });
 }
 function go(vw, sub) { const h = "#" + vw + (sub ? "/" + sub : ""); if (location.hash === h) route(); else location.hash = h; }
 addEventListener("hashchange", route);
@@ -3075,6 +3834,7 @@ addEventListener("keydown", e => {
   else if (e.key === "Escape" && fbEdit) { fbEdit = null; editing = false; draw(); }
 });
 F.sub = Object.assign({spend: "summary", agents: "models", settings: "general"}, F.sub || {}); F.qview = F.qview || "list";
+initJobs();
 renderChrome(null);
 route();
 load();

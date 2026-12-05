@@ -1,6 +1,6 @@
 # quotaboard
 
-A local page that shows how much of your LLM quotas you have used and what is left: Claude Code, Antigravity, Codex and OpenRouter. It breaks spending down by session, agent and model, flags waste with plain rules, and lets you act from the page. Every action asks for confirmation first.
+A local page that shows quota, usage, credits and subscription rights across your AI coding and creative tools, alongside Claude Code, Antigravity, Codex and OpenRouter. It breaks LLM spending down by session, agent and model, flags waste with plain rules, and lets you act from the page. Every action asks for confirmation first.
 
 It runs on your own computer, listens only on `127.0.0.1`, and needs no account or API key of its own. It reads the files and CLIs you already have.
 
@@ -19,7 +19,7 @@ A menu on the left (a tab bar at the bottom on a phone) has five sections. Keys 
 
   The pace comes from the readings since the last refill. Rows are sorted so that what runs out first comes first. Clicking a row opens its numbers: what is left, the pace, when it runs out at that pace, the reset, how long it sits empty, and which agents use it.
 - **Fallbacks, spending (with the last 14 days) and reminders** side by side, then the calendar and the notes.
-- **Calendar**: yesterday, today and the next five days (or the whole month), with every reset on it: Claude's 5-hour window and the time it fills at this pace, Claude's weekly reset (typed in once under Settings, then repeated every week), Codex's monthly reset, each Antigravity account's 5-hour and weekly resets, OpenRouter's daily reset, and when agents come back from a fallback or a closed limit reopens. Past days are shaded by that day's Claude spend. Click a day, or move with the arrow keys, to list everything on it. Short labels above the grid say whether the Claude window lasts, what is running low or used up, and who is on a fallback. Urgent notes with an action sit right under the calendar.
+- **Calendar**: yesterday, today and the next five days (or the whole month), with every reset on it: Claude's 5-hour window and the time it fills at this pace, Claude Code's reported weekly reset (or the manual fallback), Codex's monthly reset, each Antigravity account's 5-hour and weekly resets, OpenRouter's daily reset, and when agents come back from a fallback or a closed limit reopens. Past days are shaded by that day's Claude spend. Click a day, or move with the arrow keys, to list everything on it. Short labels above the grid say whether the Claude window lasts, what is running low or used up, and who is on a fallback. Urgent notes with an action sit right under the calendar.
 - **Quotas**: one row per quota on a shared 0–100% scale: Claude's 5-hour window (an estimate), Codex, each Antigravity account (its tightest limit, with all of its limits one click away) and OpenRouter's free requests. Each row has the provider's icon, what is left, a status badge, and when it reopens. A tick on each bar marks how much of the window's time is left; a bar that ends left of its tick runs out before it reopens. A List / Timeline switch shows the same quotas on one time axis.
 - **Fallbacks**: who is on a fallback and since when, with a button to return them; limits that are closed and until when; whether the watchdog is running.
 - **Spent today**: Claude today against the 7-day average, the open window, this week.
@@ -29,14 +29,15 @@ The other sections go one level deeper:
 
 - **Fallbacks**: every agent's chain, where it runs now, a "Move to fallback" menu and a return button, the chain editor, and recent moves.
 - **Spending**: Summary (the charts below) and Sessions.
+- **Jobs**: project and attempt level usage, costs, estimates and unknowns in one local ledger. Import or export JSONL, add measured CLI events, and attach exact Multica runs. See [the jobs ledger guide](docs/jobs-ledger.md) and [the EP001 import example](examples/ep001-workflow.jsonl).
 - **Agents**: Models (change model and thinking level) and Multica runs.
-- **Settings**: theme and language, the Claude app percentages, stop switches, the state of every data source, and the keyboard keys.
+- **Settings**: theme and language, Claude Code's local quota statusline (with manual readings as a fallback), stop switches, the state of every data source, and the keyboard keys.
 
 Settings also manage provider API accounts, Claude Code/Codex MCP registrations, local provider CLIs, custom CLI commands, and manually tracked services. A generic read-only API connector can poll a JSON endpoint using a configured header and field paths; it checks on save and every 15 minutes. Provider-specific quota readers remain the most accurate option when available.
 
 **Reminders for unused quota.** When a quota still has room left and its reset is near, a macOS notification appears, even with the page closed.
 - By default it fires 3 days, 1 day, 6 hours and 1 hour before the reset, when at least 25% is unused.
-- It covers weekly and monthly windows: Codex, Antigravity, and Claude's weekly limit once its numbers are typed in. 5-hour and daily windows are off by default.
+- It covers weekly and monthly windows: Codex, Antigravity, and Claude's native weekly limit (with manual fallback). 5-hour and daily windows are off by default.
 - Each step fires once per reset, and only the nearest step fires, so a server that was off does not send a burst.
 - Settings → Reminders changes the times and the threshold, and can send a test notification.
 - Settings and what was sent are kept in `~/.config/quotaboard/reminders.json`.
@@ -46,9 +47,11 @@ Every action asks for confirmation. While it runs, the button and a message in t
 What each part shows:
 
 - **Timeline** (Overview → Quotas → Timeline): every quota on one shared time axis (the last 18 hours and the next 6), one lane each, with what is left and when it resets.
-  - **Claude**: the current 5-hour window drawn as spend inside each window, against an estimated cap. The dashed pace line marks the time it fills, and the plan tier is shown. Claude's own percentages are only shown in the Claude app; you can type them in and the page shows how old they are.
+  - **Claude**: Claude Code's local statusline reports its native 5-hour and 7-day usage percentages and reset times after a response. Until a reading arrives, the 5-hour window is estimated from ccusage spend against an estimated cap. Manual app readings remain available as a fallback.
   - **Antigravity**: every limit `agy -p /usage` reports (Gemini, Claude/GPT, Argon; 5-hour and weekly), for as many accounts as you configure. Readings are stored, so each lane builds a trace over time. When a quota falls steadily, the page projects when it runs out.
   - **Codex**: limits from `codex app-server` (no model call).
+  - **NotebookLM**: its local CLI's live 5-hour and weekly usage windows, reset times, and per-action availability and estimated cost share.
+  - **GitHub Copilot**: finite premium interactions plus plan-reported unlimited chat and code completions.
   - **OpenRouter**: free requests and credit for the key opencode signed in with.
 
   Hover anywhere on the timeline to read every lane at that moment.
@@ -98,6 +101,15 @@ git clone https://github.com/cmlonder/quotaboard.git ~/Dev/quotaboard
 quotaboard
 ```
 
+The local jobs ledger can also be managed from the CLI without opening the page:
+
+```bash
+quotaboard jobs import examples/ep001-workflow.jsonl
+quotaboard jobs start --job-id EP002 --project early-learning --workflow children-short-video --name 'First motion test'
+```
+
+See [docs/jobs-ledger.md](docs/jobs-ledger.md) for run event imports, exact source matching, and the JSONL record format.
+
 This opens `http://127.0.0.1:9998` in your browser. Press Ctrl-C in the terminal to stop it. The first collection takes about half a minute, and after that each source refreshes every 1–5 minutes.
 
 - `quotaboard --no-open` starts it without opening a browser.
@@ -133,13 +145,15 @@ cp config.example.json ~/.config/quotaboard/config.json
 QuotaBoard uses local CLIs for its own dashboard data where available, then a configured provider API as fallback. MCP connections for Claude Code and Codex are managed separately from Settings → Service integrations. Adding an MCP server registers it in the agent client; complete OAuth there. Restart Codex after changing its MCP list. Some MCP tools can create paid content or consume credits.
 
 - **TinyFish:** the installed CLI reads wallet balance, rates and the last 30 days of Search/Fetch request counts. The request text and URLs are not sent to the page. Its MCP can also be registered for Claude Code agents.
-- **ElevenLabs:** the official CLI authenticates with an API key through `ELEVENLABS_API_KEY`; QuotaBoard passes its locally stored key only to the CLI process in automatic/CLI mode. API mode remains an optional direct fallback. The key is stored at `~/.config/quotaboard/service-integrations.json`. Its hosted MCP can be registered for Claude Code or Codex agents.
+- **ElevenLabs:** the official CLI authenticates with an API key through `ELEVENLABS_API_KEY`; QuotaBoard passes its locally stored key only to the CLI process in automatic/CLI mode. API mode remains an optional direct fallback. Character usage, voice-slot allowances, cloning rights and refresh details are shown when the subscription response reports them. The key is stored at `~/.config/quotaboard/service-integrations.json`. Its hosted MCP can be registered for Claude Code or Codex agents.
 - **Higgsfield:** the official CLI reads personal credits and plan from its selected billing workspace; Settings can use CLI first or the organization usage API with a `read:usage` key. If needed, run `higgsfield auth login`, then `higgsfield workspace list` and `higgsfield workspace set <id>`. Its hosted MCP can be registered for agents, but every generation through MCP spends workspace credits.
 - **Astro ASO:** enable its built-in localhost MCP server in Astro Settings, then register it for Claude Code or Codex agents here. Plan and renewal details remain manual because its MCP exposes ASO workspace tools rather than subscription billing.
-- **Suno:** its official hosted MCP can be registered for Claude Code or Codex agents; OAuth is completed in the agent. Quota/credit readings remain manual in the dashboard.
+- **Suno:** the local `suno credits --json` command reads monthly song credits, monthly downloads, purchased downloads, accessible plan features and models. If the account is billed annually and the CLI only reports the annual renewal date, QuotaBoard estimates the next monthly credit/download reset from that billing anniversary and labels it as estimated; annual renewal remains separate. Its hosted MCP can be registered for Claude Code or Codex agents; OAuth is completed in the agent.
 - **CapCut:** free-use credit/plan readings are manual. No supported local CLI/MCP quota interface was found.
 
 The official `@elevenlabs/cli` and `@higgsfield/cli` are installed globally; TinyFish was already installed. QuotaBoard's credential file is outside the repository and has owner-only permissions. Never paste API keys into `config.json`, commit them, or include them in a screenshot.
+
+For the current field-by-field coverage, data sources, and known gaps, see [provider quota and entitlement coverage](docs/provider-quota-coverage.md).
 
 ### Fallbacks
 
@@ -183,7 +197,7 @@ The config lives in `~/.config/quotaboard/` (or wherever `QUOTABOARD_CONFIG` poi
 - **Claude cost per session**: ccusage reports a session's lifetime total, not what it spent today. So quotaboard reads `~/.claude/projects/**/*.jsonl` itself, incrementally, and sums tokens per session, hour and model.
   - Each token type gets Anthropic's price ratio: input 1, output 5, cache write 1.25, cache read 0.1.
   - The weighted total is multiplied by a per-model unit price fitted from ccusage's own daily cost. The totals therefore agree with ccusage.
-- **Claude window**: comes from `ccusage blocks`. The percentage is this window's spend divided by the cap above. It is an estimate; the Claude app shows the real figure.
+- **Claude window**: QuotaBoard prefers Claude Code's statusline quota percentage and reset time. If no native reading is available yet, it estimates the 5-hour window from `ccusage blocks` spend divided by the cap above; manual readings remain a fallback.
 - **Daily and weekly charts**: show Claude models only. ccusage also prices some Antigravity models, but those do not count against the Claude plan.
 - **Multica sessions**: a run's Claude transcript sits in a folder like `…multica-workspaces…-abc-12-<last 12 hex of the run id>-worktree`. That ties the session to its agent and issue.
 

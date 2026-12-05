@@ -50,6 +50,16 @@
       "cli_preference": true,
       "cli_note": "service_suno_cli_note",
       "cli": {"command": "suno", "version_args": ["--version"], "login_args": ["auth", "--login"]},
+      "plan_entitlements": {
+        "premier": [
+          {"kind": "studio_workflows", "source": "plan"},
+          {"kind": "stem_types_3", "source": "plan"},
+          {"kind": "audio_upload_30m", "source": "plan"},
+          {"kind": "priority_queue_10", "source": "plan"},
+          {"kind": "early_access", "source": "plan"},
+          {"kind": "own_voice_creation", "source": "plan"}
+        ]
+      },
       "mcp_hint": "service_mcp_auth",
       "mcp_url": "https://api.suno.com/mcp"
     },
