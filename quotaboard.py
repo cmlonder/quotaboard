@@ -3537,7 +3537,39 @@ def act_agy_job(body):
     return res
 
 
-ACTIONS = {"/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
+
+FORCE_GAP = {"antigravity": 120}  # agy CLI: a manual refresh reads it too, but not twice within two minutes
+
+
+def act_refresh_all(body):
+    """The page's refresh button: every source is read now instead of at its own interval, and the call returns when
+    they are in (or after 150 s; anything still running lands on the next page load). Each source is still read by its
+    own collector thread, so a source is never read twice at once."""
+    t0 = time.time()
+    names, skipped = [], []
+    with LOCK:
+        srcs = dict(DATA.get("sources") or {})
+    for n, _, _ in SOURCES:
+        at = (srcs.get(n) or {}).get("at")
+        age = t0 - datetime.fromisoformat(at).timestamp() if at else 1e9
+        if age < FORCE_GAP.get(n, 0):
+            skipped.append(n)
+            continue
+        names.append(n)
+        NEXT[n] = 0
+    start = datetime.fromtimestamp(t0, timezone.utc)
+    pending = list(names)
+    while pending and time.time() - t0 < 150:
+        time.sleep(1)
+        with LOCK:
+            srcs = dict(DATA.get("sources") or {})
+        pending = [n for n in pending if not ((srcs.get(n) or {}).get("at") and datetime.fromisoformat(srcs[n]["at"]) >= start)]
+    failed = [n for n in names if n not in pending and not (srcs.get(n) or {}).get("ok")]
+    return {"refreshed": [n for n in names if n not in pending], "pending": pending, "failed": failed, "skipped": skipped,
+            "seconds": round(time.time() - t0)}
+
+
+ACTIONS = {"/api/refresh-all": act_refresh_all, "/api/fallback/switch": act_fallback_switch, "/api/fallback/restore": act_fallback_restore,
            "/api/fallback/chain": act_fallback_chain, "/api/claude": act_claude_percentages, "/api/model": act_model, "/api/cancel": act_cancel,
            "/api/claude/statusline": act_claude_statusline,
            "/api/stop-file": act_stop_file, "/api/reminders": act_reminders, "/api/reminders/test": act_reminder_test,

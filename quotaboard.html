@@ -1694,7 +1694,7 @@ Object.assign(I18N.en, {
   qv_list: "List", qv_timeline: "Timeline", go_fallbacks: "Fallbacks", go_spend: "Spending", notes_h: "Notes", notes_n: "{n} more besides the ones above", notes_all: "{n} notes",
   sub_summary: "Summary", sub_models: "Models", set_look: "Appearance", set_theme: "Theme", set_lang: "Language", set_sources: "Data sources", set_keys: "Keyboard",
   settings_sections: "Settings sections", settings_general: "General", settings_usage: "Quota & reminders", settings_integrations: "Provider accounts", settings_agent_tools: "Local tools & MCP", settings_monitoring: "Data & controls", settings_keyboard: "Keyboard shortcuts", service_agent_tools_title: "Agent tool access", agy_accounts_title: "Antigravity accounts", agy_accounts_help: "Manage the local CLI profiles used to read each account. Names are your labels; QuotaBoard does not verify them as provider identities.", agy_account_name: "Display name", agy_account_cli: "CLI executable", agy_account_note: "Note", agy_account_runtimes: "Runtimes (comma separated)", agy_account_add: "Add account", agy_accounts_saved: "Antigravity accounts saved.", mcp_custom_add: "Add another MCP server", mcp_url: "MCP server URL", mcp_save: "Add server", mcp_saved: "MCP server added.", mcp_delete_server: "Remove server",
-  th_auto_s: "System", th_light_s: "Light", th_dark_s: "Dark", reload: "Refresh now", status_fb: "on fallback", tm_key: "The tick on a bar is the time left in that window. A bar that ends left of its tick runs out before it reopens.",
+  th_auto_s: "System", th_light_s: "Light", th_dark_s: "Dark", reload: "Read every source now", rf_busy: "Reading every source now…", rf_ok: "All {n} sources read again ({s} s).", rf_some: "{n} sources read again ({s} s). Still running: {p}; they land on the next refresh.", rf_failed: "Could not read: {f}.", rf_skipped: "{x} was read under two minutes ago, so it was not driven again.", status_fb: "on fallback", tm_key: "The tick on a bar is the time left in that window. A bar that ends left of its tick runs out before it reopens.",
   tm_aria: "{p} of the window's time left", behind: "running out faster than time",
   err_title: "Can't reach the server.", err_stale: "Showing the last reading from {t}. The page tries again every 30 seconds.", err_first: "Is quotaboard running? Start it from a terminal with the quotaboard command.", retry: "Try again",
   done: "Done", ok_saved: "Saved", src_ok: "read {t}", src_wait: "waiting for first read",
@@ -1726,7 +1726,7 @@ Object.assign(I18N.tr, {
   qv_list: "Liste", qv_timeline: "Çizelge", go_fallbacks: "Yedekler", go_spend: "Harcama", notes_h: "Notlar", notes_n: "yukarıdakilerin dışında {n} not", notes_all: "{n} not",
   sub_summary: "Özet", sub_models: "Modeller", set_look: "Görünüm", set_theme: "Tema", set_lang: "Dil", set_sources: "Veri kaynakları", set_keys: "Klavye",
   settings_sections: "Ayar bölümleri", settings_general: "Genel", settings_usage: "Kota ve hatırlatıcılar", settings_integrations: "Sağlayıcı hesapları", settings_agent_tools: "Yerel araçlar ve MCP", settings_monitoring: "Veri ve kontroller", settings_keyboard: "Klavye kısayolları", service_agent_tools_title: "Ajan araç erişimi", agy_accounts_title: "Antigravity hesapları", agy_accounts_help: "Her hesap için kullanılan yerel CLI profilini yönet. Adlar senin etiketindir; QuotaBoard bunların sağlayıcı kimliği olduğunu doğrulamaz.", agy_account_name: "Görünen ad", agy_account_cli: "CLI çalıştırılabilir dosyası", agy_account_note: "Not", agy_account_runtimes: "Runtime'lar (virgülle ayır)", agy_account_add: "Hesap ekle", agy_accounts_saved: "Antigravity hesapları kaydedildi.", mcp_custom_add: "Yeni MCP sunucusu ekle", mcp_url: "MCP sunucu adresi", mcp_save: "Sunucuyu ekle", mcp_saved: "MCP sunucusu eklendi.", mcp_delete_server: "Sunucuyu kaldır",
-  th_auto_s: "Sistem", th_light_s: "Açık", th_dark_s: "Koyu", reload: "Şimdi yenile", status_fb: "yedekte", tm_key: "Çubuktaki çentik, pencerede kalan süreyi gösterir. Çubuk çentiğin solunda bitiyorsa kota açılmadan önce tükenir.",
+  th_auto_s: "Sistem", th_light_s: "Açık", th_dark_s: "Koyu", reload: "Bütün kaynakları şimdi oku", rf_busy: "Bütün kaynaklar şimdi okunuyor…", rf_ok: "{n} kaynağın hepsi yeniden okundu ({s} sn).", rf_some: "{n} kaynak yeniden okundu ({s} sn). Süren: {p}; bir sonraki yenilemede gelir.", rf_failed: "Okunamayan: {f}.", rf_skipped: "{x} iki dakikadan kısa süre önce okunmuştu, yeniden sürülmedi.", status_fb: "yedekte", tm_key: "Çubuktaki çentik, pencerede kalan süreyi gösterir. Çubuk çentiğin solunda bitiyorsa kota açılmadan önce tükenir.",
   tm_aria: "pencerenin süresinin {p|poss} kaldı", behind: "süreden hızlı tükeniyor",
   err_title: "Sunucuya ulaşılamıyor.", err_stale: "{t} tarihli son okuma gösteriliyor. Sayfa 30 saniyede bir yeniden dener.", err_first: "quotaboard çalışıyor mu? Terminalde quotaboard komutuyla başlat.", retry: "Yeniden dene",
   done: "Tamam", ok_saved: "Kaydedildi", src_ok: "{t|loc} okundu", src_wait: "ilk okuma bekleniyor",
@@ -3910,7 +3910,26 @@ async function load(manual) {
   } finally { $("reload").classList.remove("spin"); }
   renderAll();
 }
-$("reload").onclick = () => load(true);
+async function refreshAll() {
+  if ($("reload").classList.contains("spin")) return;
+  $("reload").classList.add("spin");
+  const tb = toast(t("rf_busy"), {kind: "busy", ms: 0});
+  try {
+    const r = await fetch("/api/refresh-all", {method: "POST", headers: {"Content-Type": "application/json", "X-Quotaboard": TOKEN}, body: "{}"});
+    const j = await r.json().catch(() => ({error: "?"}));
+    if (!r.ok) { toast(t("failed", {e: j.error}), {kind: "err", el: tb}); }
+    else {
+      const nm = a => a.map(x => t("src_" + x) !== "src_" + x ? t("src_" + x) : x).join(", ");
+      let msg = j.pending.length ? t("rf_some", {n: j.refreshed.length, s: j.seconds, p: nm(j.pending)}) : t("rf_ok", {n: j.refreshed.length, s: j.seconds});
+      if (j.failed.length) msg += " " + t("rf_failed", {f: nm(j.failed)});
+      if (j.skipped.length) msg += " " + t("rf_skipped", {x: nm(j.skipped)});
+      toast(msg, {kind: j.failed.length ? "info" : "ok", ms: 9000, el: tb});
+    }
+  } catch (e) { toast(t("failed", {e: e.message}), {kind: "err", el: tb}); }
+  $("reload").classList.remove("spin");
+  load(true);
+}
+$("reload").onclick = refreshAll;
 document.addEventListener("click", e => document.querySelectorAll(".menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; }));
 $("nav").addEventListener("click", e => { const a = e.target.closest("a[data-v]"); if (a && a.dataset.v === F.view) { e.preventDefault(); scrollTo({top: 0, behavior: "smooth"}); } });
 // 1–5 jump between sections, R refreshes; never while typing
@@ -3919,7 +3938,7 @@ addEventListener("keydown", e => {
   if (e.key === "Escape" && fbEdit) { fbEdit = null; editing = false; draw(); return; }
   if (F.keys === false) return;
   if (/^[1-5]$/.test(e.key)) { e.preventDefault(); go(VIEWS[+e.key - 1]); }
-  else if (e.key === "r" || e.key === "R") { e.preventDefault(); load(true); }
+  else if (e.key === "r" || e.key === "R") { e.preventDefault(); refreshAll(); }
   else if (e.key === "Escape" && fbEdit) { fbEdit = null; editing = false; draw(); }
 });
 F.sub = Object.assign({spend: "summary", agents: "models", settings: "general"}, F.sub || {}); F.qview = F.qview || "list";
